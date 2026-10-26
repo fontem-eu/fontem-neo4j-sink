@@ -947,6 +947,11 @@ class Neo4jSink(EventConsumer):
         "Fund": "code",
         "Mic": "code",
         "FirdsInstrument": "code",
+        # Goods trade (UpsertTradeFlow): the flow's endpoints are taxonomy
+        # codes, systems 'country' (ISO alpha-2) and 'hs-code' (CN).
+        "Country": "code",
+        "HsCode": "code",
+        "TradeFlow": "flow_id",
         "ExchangeRate": "date",  # composite key, but date is the discriminator
     }
 

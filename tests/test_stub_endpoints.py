@@ -7,7 +7,7 @@ read from this graph, void if an endpoint vanished."""
 from unittest import mock
 
 from neo4j_sink.sink import Neo4jSink
-from tests.test_bracket_loss_repro import _contract, _make_sink_with_mock_driver
+from tests.test_bracket_loss_repro import _contract, _ev, _make_sink_with_mock_driver
 
 
 def test_extra_relationship_stubs_missing_target():
@@ -83,3 +83,28 @@ def test_not_same_as_self_reference_is_skipped():
     w.set_props = {"reason": "x"}
     sink._apply_not_same_as(w)  # pylint: disable=protected-access
     assert not [c for c in calls if "NOT_SAME_AS" in c[0]]
+
+
+def test_trade_flows_batch_into_one_node_and_three_edge_writes():
+    """A batch of trade years is one UNWIND for the nodes and one per edge
+    type, each edge MATCHing its :Country / :HsCode target on the indexed
+    `code` — the shape a 15-million-event backfill depends on."""
+    sink, calls = _make_sink_with_mock_driver()
+    years = [_ev("UpsertTradeFlow", {
+        "reporter": "SVK", "partner": "RUS", "product": "2709",
+        "flow": "import", "year": year,
+        "value_eur": 1.0, "quantity_kg": 1,
+        "monthly_value_eur": [1.0] + [0.0] * 11,
+        "monthly_quantity_kg": [1] + [0] * 11,
+    }, seq=year) for year in (2024, 2025, 2026)]
+    sink.handle(years)
+    assert len(calls) == 4, [q for q, _ in calls]
+    node_q, node_params = next(c for c in calls if "MERGE (n:TradeFlow" in c[0])
+    assert [r["flow_id"] for r in node_params["rows"]] == [
+        "SVK-RUS-2709-import-2024", "SVK-RUS-2709-import-2025",
+        "SVK-RUS-2709-import-2026"]
+    assert "{ flow_id: row.flow_id }" in node_q
+    for rel, target in (("REPORTED_BY", "Country"), ("WITH_PARTNER", "Country"),
+                        ("OF_PRODUCT", "HsCode")):
+        q = next(c[0] for c in calls if f"[r:{rel}]" in c[0])
+        assert f"MATCH (t:{target} {{ code: row.tgt_key }})" in q, q

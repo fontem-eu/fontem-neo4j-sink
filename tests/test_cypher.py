@@ -16,6 +16,7 @@ from neo4j_sink.cypher import (
     render_upsert_petition, render_upsert_relationship,
     render_upsert_sanctioned_entity,
     render_upsert_taxonomy_code,
+    render_upsert_trade_flow,
     render_translate_authority_name,
 )
 from neo4j_sink.sink import Neo4jSink
@@ -438,6 +439,50 @@ def test_exchange_rate_composite_key():
     assert w.set_props["source"] == "ecb"
 
 
+def _trade_flow_event(**overrides):
+    payload = {
+        "reporter": "HUN", "partner": "RUS", "product": "2709",
+        "flow": "import", "year": 2025,
+        "value_eur": 1935496130.48, "quantity_kg": 4280875000,
+        "monthly_value_eur": [161291344.21] * 11 + [161291344.17],
+        "monthly_quantity_kg": [356739583] * 11 + [356739587],
+        "source": "eurostat-comext",
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_trade_flow_is_one_year_keyed_by_its_parts():
+    w = render_upsert_trade_flow(_trade_flow_event())
+    assert w.label == "TradeFlow"
+    assert w.primary_key == {"flow_id": "HUN-RUS-2709-import-2025"}
+    # The parts stay queryable on their own, and the months travel whole.
+    assert w.set_props["partner"] == "RUS" and w.set_props["year"] == 2025
+    assert len(w.set_props["monthly_value_eur"]) == 12
+    assert w.set_props["quantity_kg"] == 4280875000
+
+
+def test_trade_flow_links_both_countries_and_the_product():
+    w = render_upsert_trade_flow(_trade_flow_event(partner="QS", product="27XX",
+                                                   flow="export"))
+    base = "http://data.fontem.eu/id"
+    assert w.extra_relationships == [
+        ("REPORTED_BY", f"{base}/Country/HUN", {"_direction": "from_source"}),
+        ("WITH_PARTNER", f"{base}/Country/QS", {"_direction": "from_source"}),
+        ("OF_PRODUCT", f"{base}/HsCode/27XX", {"_direction": "from_source"}),
+    ]
+    assert w.primary_key == {"flow_id": "HUN-QS-27XX-export-2025"}
+
+
+def test_trade_flow_targets_resolve_by_code():
+    """The edges MATCH their targets on the property the migration
+    indexes; resolving them by the gmr_id default would silently drop
+    every one of them."""
+    assert Neo4jSink._key_field("Country") == "code"
+    assert Neo4jSink._key_field("HsCode") == "code"
+    assert Neo4jSink._key_field("TradeFlow") == "flow_id"
+
+
 def test_renderer_registry_covers_all_event_types():
     expected = {
         "BeginGraphReplace", "EndGraphReplace",
@@ -448,7 +493,7 @@ def test_renderer_registry_covers_all_event_types():
         "SummarizePetitionObjectives", "TranslateDisclosureText", "SummarizeDisclosureText",
         "UpsertFrameworkAgreement",
         "UpsertTaxonomyCode", "UpsertRelationship",
-        "UpsertDisclosure", "UpsertExchangeRate",
+        "UpsertDisclosure", "UpsertExchangeRate", "UpsertTradeFlow",
         "AssertSameAs", "RetractSameAs",
     }
     assert set(RENDERERS) == expected
