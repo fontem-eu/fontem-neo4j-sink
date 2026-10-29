@@ -134,7 +134,8 @@ def test_a_bare_contract_without_its_notice_goes_too(sink, neo4j):
                  _ev("UpsertContract", _award(PUB, PUB, ted_publication_number=PUB), 2)])
     with driver.session() as s:
         shape = s.run("MATCH (c:Contract {ted_notice_id: $nid}) "
-                      "RETURN c.contract_key AS key, COUNT { (:Notice)-[:NOTICE_OF]->(c) } AS notices",
+                      "RETURN c.contract_key AS key, "
+                      "COUNT { (:Notice)-[:NOTICE_OF]->(c) } AS notices",
                       nid=OJS).single()
     assert shape is not None and shape["notices"] == 0  # the shape replay builds
     sink.handle([_retire(OJS, PUB, 3)])
