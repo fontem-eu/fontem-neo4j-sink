@@ -527,6 +527,7 @@ def test_renderer_registry_covers_all_event_types():
         "UpsertFrameworkAgreement",
         "UpsertTaxonomyCode", "UpsertRelationship",
         "UpsertDisclosure", "UpsertExchangeRate", "UpsertTradeFlow", "UpsertTradeTotal",
+        "UpsertArmedConflict", "UpsertTerritorialChange",
         "AssertSameAs", "RetractSameAs",
     }
     assert set(RENDERERS) == expected

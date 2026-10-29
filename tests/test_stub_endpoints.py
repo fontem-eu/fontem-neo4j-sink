@@ -130,3 +130,31 @@ def test_trade_totals_batch_into_one_node_and_two_edge_writes():
         q = next(c[0] for c in calls if f"[r:{rel}]" in c[0])
         assert "MATCH (s:TradeTotal { total_id: row.total_id })" in q, q
         assert "MATCH (t:Country { code: row.tgt_key })" in q, q
+
+
+def test_a_conflict_batches_into_its_node_and_one_write_per_role():
+    """Each role is its own edge type, so a conflict with a primary and
+    a supporting government writes the node and two edge groups, the
+    targets MATCHed on Country.code."""
+    sink, calls = _make_sink_with_mock_driver()
+    sink.handle([_ev("UpsertArmedConflict", {
+        "conflict_id": 13243, "location": "Russia (Soviet Union), Ukraine",
+        "side_a": "Government of Russia (Soviet Union)",
+        "side_b": "Government of Ukraine", "incompatibility": 3,
+        "years": [2024], "intensity_levels": [2], "conflict_types": [2],
+        "episodes": [{"start_date": "2022-02-24", "start_precision": 1}],
+        "participants": [
+            {"country": "RUS", "side": "A", "primary": True,
+             "name": "Government of Russia (Soviet Union)", "years": [2024]},
+            {"country": "PRK", "side": "A", "primary": False,
+             "name": "Government of North Korea", "years": [2024]},
+        ],
+        "version": "26.1",
+    }, seq=1)])
+    node_q, node_params = next(c for c in calls if "MERGE (n:ArmedConflict" in c[0])
+    assert "{ conflict_id: row.conflict_id }" in node_q
+    assert node_params["rows"][0]["conflict_id"] == 13243
+    for rel in ("ON_SIDE_A", "SUPPORTS_SIDE_A"):
+        q = next(c[0] for c in calls if f"[r:{rel}]" in c[0])
+        assert "MATCH (s:ArmedConflict { conflict_id: row.conflict_id })" in q, q
+        assert "MATCH (t:Country { code: row.tgt_key })" in q, q

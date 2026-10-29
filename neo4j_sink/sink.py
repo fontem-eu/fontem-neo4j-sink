@@ -953,6 +953,10 @@ class Neo4jSink(EventConsumer):
         "HsCode": "code",
         "TradeFlow": "flow_id",
         "TradeTotal": "total_id",
+        # Sourced timeline events (conflicts.py): UCDP's conflict_id and
+        # the COW territorial change number.
+        "ArmedConflict": "conflict_id",
+        "TerritorialChange": "change_id",
         "ExchangeRate": "date",  # composite key, but date is the discriminator
     }
 

@@ -83,3 +83,11 @@ def render_upsert_trade_total(p: dict) -> CypherWrite:
         set_props=_year_props(p),
         extra_relationships=_edges(p, product=False),
     )
+
+
+def country_iri(code: str) -> str:
+    """The IRI of a :Country as the trade edges target it, for the other
+    renderers that link countries (conflicts.py). Taken from _edges so the
+    IRI base stays written once: SonarQube counts every http:// literal as
+    a security hotspot, though the base is an identifier, never fetched."""
+    return _edges({"reporter": code, "partner": code}, product=False)[0][1]
