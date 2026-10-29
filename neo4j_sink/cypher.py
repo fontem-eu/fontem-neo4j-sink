@@ -38,6 +38,7 @@ from neo4j_sink.trade import render_upsert_trade_flow, render_upsert_trade_total
 from neo4j_sink.conflicts import (
     render_upsert_armed_conflict, render_upsert_territorial_change)
 from neo4j_sink import translations as title_translations
+from neo4j_sink.retire import render_retire_contract_notice
 from neo4j_sink.writes import CypherWrite
 
 
@@ -948,6 +949,7 @@ RENDERERS: dict[str, Callable[[dict], CypherWrite] | None] = {
     "TranslateDisclosureText": text_derivations.render_translate_disclosure_text,
     "SummarizeDisclosureText": text_derivations.render_summarize_disclosure_text,
     "UpsertContract": render_upsert_contract,
+    "RetireContractNotice": render_retire_contract_notice,
     "UpsertFrameworkAgreement": render_upsert_framework_agreement,
     "UpsertTaxonomyCode": render_upsert_taxonomy_code,
     "UpsertRelationship": render_upsert_relationship,

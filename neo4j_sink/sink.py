@@ -23,7 +23,7 @@ from fontem_events import EventConsumer
 from neo4j import GraphDatabase
 from neo4j import exceptions as neo4j_exceptions
 
-from . import text_derivations, translations
+from . import retire, text_derivations, translations
 from .chain import apply_contract_chains
 from .cypher import RENDERERS, CypherWrite, label_for_graph
 
@@ -381,10 +381,11 @@ class Neo4jSink(EventConsumer):
         chains = [w for w in writes if w.label == "_ContractChain"]
         titles = [w for w in writes if w.label == translations.LABEL]
         derived = [w for w in writes if w.label == text_derivations.LABEL]
+        retirements = [w for w in writes if w.label == retire.LABEL]
         nodes = [w for w in writes
                  if w.label not in ("_SameAs", "_NotSameAs", "_Relationship",
                                     "_ContractChain", translations.LABEL,
-                                    text_derivations.LABEL)]
+                                    text_derivations.LABEL, retire.LABEL)]
         rel_items = self._flush_nodes(nodes)
         self._flush_extra_relationships(rel_items)
         # After the NOTICE_OF edges: the chain step needs the notice, its
@@ -406,6 +407,10 @@ class Neo4jSink(EventConsumer):
             self._apply_same_as(w)
         for w in not_same_as:
             self._apply_not_same_as(w)
+        # Last: a notice upserted earlier in the batch is retired after it
+        # lands, as it would be one event at a time.
+        if retirements:
+            retire.apply_retirements(self._driver, retirements)
 
     @staticmethod
     def _collapse_node_writes(nodes: list[CypherWrite]) -> list[CypherWrite]:
