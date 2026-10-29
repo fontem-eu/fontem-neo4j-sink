@@ -25,7 +25,8 @@ _ROLE_EDGE = {
 _CONFLICT_PROPS = (
     "conflict_id", "location", "side_a", "side_b", "incompatibility",
     "territory_name", "region", "start_date", "start_precision",
-    "years", "intensity_levels", "conflict_types", "version", "source",
+    "years", "intensity_levels", "conflict_types", "side_a_names", "side_b_names",
+    "version", "source",
 )
 
 

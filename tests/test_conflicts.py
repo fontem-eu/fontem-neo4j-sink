@@ -91,3 +91,13 @@ def test_territorial_change_links_the_states_that_have_iso_codes():
         "version": "6"})
     assert [e[0] for e in yugoslavia.extra_relationships] == ["GAINED_BY"]
     assert Neo4jSink._key_field("TerritorialChange") == "change_id"
+
+
+def test_armed_conflict_keeps_each_years_party_names():
+    """Side B changes over a long episode; the node keeps each year's, so
+    an early year is not read with the newest year's armed group."""
+    w = render_upsert_armed_conflict(_armed_conflict_event(
+        side_a_names=["Government of Georgia"] * 3,
+        side_b_names=["Republic of South Ossetia"] * 3))
+    assert w.set_props["side_b_names"] == ["Republic of South Ossetia"] * 3
+    assert "side_a_names" not in render_upsert_armed_conflict(_armed_conflict_event()).set_props
