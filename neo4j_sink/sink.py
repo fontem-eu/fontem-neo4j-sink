@@ -952,6 +952,7 @@ class Neo4jSink(EventConsumer):
         "Country": "code",
         "HsCode": "code",
         "TradeFlow": "flow_id",
+        "TradeTotal": "total_id",
         "ExchangeRate": "date",  # composite key, but date is the discriminator
     }
 

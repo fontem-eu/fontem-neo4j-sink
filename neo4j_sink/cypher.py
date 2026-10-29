@@ -34,7 +34,7 @@ from neo4j_sink.identity import (
 from neo4j_sink.chain import render_contract_chain
 from neo4j_sink import text_derivations
 from neo4j_sink.petitions import render_upsert_petition
-from neo4j_sink.trade import render_upsert_trade_flow
+from neo4j_sink.trade import render_upsert_trade_flow, render_upsert_trade_total
 from neo4j_sink import translations as title_translations
 from neo4j_sink.writes import CypherWrite
 
@@ -952,6 +952,7 @@ RENDERERS: dict[str, Callable[[dict], CypherWrite] | None] = {
     "UpsertDisclosure": render_upsert_disclosure,
     "UpsertExchangeRate": render_upsert_exchange_rate,
     "UpsertTradeFlow": render_upsert_trade_flow,
+    "UpsertTradeTotal": render_upsert_trade_total,
     "AssertSameAs": render_assert_same_as,
     "RetractSameAs": render_retract_same_as,
 }

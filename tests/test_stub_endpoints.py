@@ -108,3 +108,25 @@ def test_trade_flows_batch_into_one_node_and_three_edge_writes():
                         ("OF_PRODUCT", "HsCode")):
         q = next(c[0] for c in calls if f"[r:{rel}]" in c[0])
         assert f"MATCH (t:{target} {{ code: row.tgt_key }})" in q, q
+
+
+def test_trade_totals_batch_into_one_node_and_two_edge_writes():
+    """Totals take the flows' path without the product edge: one UNWIND
+    for the nodes, one per country edge, targets MATCHed on `code`."""
+    sink, calls = _make_sink_with_mock_driver()
+    years = [_ev("UpsertTradeTotal", {
+        "reporter": "DEU", "partner": "RUS", "flow": "export", "year": year,
+        "value_eur": 1.0, "quantity_kg": 1,
+        "monthly_value_eur": [1.0] + [0.0] * 11,
+        "monthly_quantity_kg": [1] + [0] * 11,
+    }, seq=year) for year in (2013, 2014)]
+    sink.handle(years)
+    assert len(calls) == 3, [q for q, _ in calls]
+    node_q, node_params = next(c for c in calls if "MERGE (n:TradeTotal" in c[0])
+    assert [r["total_id"] for r in node_params["rows"]] == [
+        "DEU-RUS-export-2013", "DEU-RUS-export-2014"]
+    assert "{ total_id: row.total_id }" in node_q
+    for rel in ("REPORTED_BY", "WITH_PARTNER"):
+        q = next(c[0] for c in calls if f"[r:{rel}]" in c[0])
+        assert "MATCH (s:TradeTotal { total_id: row.total_id })" in q, q
+        assert "MATCH (t:Country { code: row.tgt_key })" in q, q

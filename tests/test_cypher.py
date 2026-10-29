@@ -17,6 +17,7 @@ from neo4j_sink.cypher import (
     render_upsert_sanctioned_entity,
     render_upsert_taxonomy_code,
     render_upsert_trade_flow,
+    render_upsert_trade_total,
     render_translate_authority_name,
 )
 from neo4j_sink.sink import Neo4jSink
@@ -483,6 +484,38 @@ def test_trade_flow_targets_resolve_by_code():
     assert Neo4jSink._key_field("TradeFlow") == "flow_id"
 
 
+def _trade_total_event(**overrides):
+    payload = {
+        "reporter": "DEU", "partner": "RUS", "flow": "export", "year": 2014,
+        "value_eur": 29270000000.0, "quantity_kg": 9800000000,
+        "monthly_value_eur": [2439166666.67] * 11 + [2439166666.63],
+        "monthly_quantity_kg": [816666666] * 11 + [816666674],
+        "source": "eurostat-comext",
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_trade_total_is_one_year_keyed_without_a_product():
+    w = render_upsert_trade_total(_trade_total_event())
+    assert w.label == "TradeTotal"
+    assert w.primary_key == {"total_id": "DEU-RUS-export-2014"}
+    assert "product" not in w.set_props
+    assert w.set_props["reporter"] == "DEU" and w.set_props["year"] == 2014
+    assert len(w.set_props["monthly_value_eur"]) == 12
+    assert w.set_props["value_eur"] == 29270000000.0
+
+
+def test_trade_total_links_both_countries_by_code():
+    w = render_upsert_trade_total(_trade_total_event(partner="QZ", flow="import"))
+    base = "http://data.fontem.eu/id"
+    assert w.extra_relationships == [
+        ("REPORTED_BY", f"{base}/Country/DEU", {"_direction": "from_source"}),
+        ("WITH_PARTNER", f"{base}/Country/QZ", {"_direction": "from_source"}),
+    ]
+    assert Neo4jSink._key_field("TradeTotal") == "total_id"
+
+
 def test_renderer_registry_covers_all_event_types():
     expected = {
         "BeginGraphReplace", "EndGraphReplace",
@@ -493,7 +526,7 @@ def test_renderer_registry_covers_all_event_types():
         "SummarizePetitionObjectives", "TranslateDisclosureText", "SummarizeDisclosureText",
         "UpsertFrameworkAgreement",
         "UpsertTaxonomyCode", "UpsertRelationship",
-        "UpsertDisclosure", "UpsertExchangeRate", "UpsertTradeFlow",
+        "UpsertDisclosure", "UpsertExchangeRate", "UpsertTradeFlow", "UpsertTradeTotal",
         "AssertSameAs", "RetractSameAs",
     }
     assert set(RENDERERS) == expected
