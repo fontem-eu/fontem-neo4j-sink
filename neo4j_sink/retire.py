@@ -7,6 +7,8 @@ notices under their publication number ("484950-2019"), and each became a
 
 The retired :Notice goes, and its :Contract with it once no notice is left
 pointing at it: a contract that still has another notice is left as it is.
+A contract whose current notice is the retired one but which has no
+:Notice at all goes too.
 Buyers and suppliers stay; only their edges to the retired contract go.
 
 A retirement applies only while the id it names as staying is in the
@@ -25,17 +27,21 @@ logger = logging.getLogger(__name__)
 LABEL = "_RetireNotice"
 
 # The notices, where what they name as staying is in the graph; then each
-# contract they belonged to that no notice points at any more.
+# contract they belonged to, or whose current notice they were, that no
+# notice points at any more. The second kind is what replaying the 2011-2013
+# backfill events builds: they carry no contract_key, so the sink makes a
+# bare :Contract with no :Notice (prod's copies got theirs outside the log).
 _RETIRE_NOTICES = (
     "UNWIND $rows AS row "
-    "MATCH (n:Notice {ted_notice_id: row.nid}) "
-    "WHERE row.kept <> row.nid "
+    "WITH row WHERE row.kept <> row.nid "
     "  AND (EXISTS { MATCH (:Notice {ted_notice_id: row.kept}) } "
     "       OR EXISTS { MATCH (:Contract {ted_notice_id: row.kept}) }) "
-    "OPTIONAL MATCH (n)-[:NOTICE_OF]->(ct:Contract) "
-    "WITH n, collect(elementId(ct)) AS homes "
+    "OPTIONAL MATCH (n:Notice {ted_notice_id: row.nid}) "
+    "OPTIONAL MATCH (n)-[:NOTICE_OF]->(home:Contract) "
+    "OPTIONAL MATCH (own:Contract {ted_notice_id: row.nid}) "
+    "WITH n, [c IN collect(home) + collect(own) | elementId(c)] AS homes "
     "DETACH DELETE n "
-    "RETURN count(*) AS notices, "
+    "RETURN count(n) AS notices, "
     "       reduce(acc = [], h IN collect(homes) | acc + h) AS homes"
 )
 _RETIRE_EMPTY_CONTRACTS = (

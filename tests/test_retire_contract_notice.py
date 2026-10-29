@@ -121,3 +121,23 @@ def test_a_batch_retires_what_it_upserted_and_replays_the_same(sink, neo4j):
     sink.handle(batch)  # replay: the upsert makes it again, the retirement takes it away
     assert _graph(driver) == once
     assert once["contracts"] == [PUB]
+
+
+@needs_docker
+def test_a_bare_contract_without_its_notice_goes_too(sink, neo4j):
+    """The 2011-2013 backfill events carry no contract_key; replayed, they
+    make a :Contract with no :Notice. The retirement still removes it."""
+    _, driver = neo4j
+    bare = {k: v for k, v in _award(OJS, OJS).items()
+            if k not in ("contract_key", "notice_kind", "notice_type")}
+    sink.handle([_ev("UpsertContract", bare, 1),
+                 _ev("UpsertContract", _award(PUB, PUB, ted_publication_number=PUB), 2)])
+    with driver.session() as s:
+        shape = s.run("MATCH (c:Contract {ted_notice_id: $nid}) "
+                      "RETURN c.contract_key AS key, COUNT { (:Notice)-[:NOTICE_OF]->(c) } AS notices",
+                      nid=OJS).single()
+    assert shape is not None and shape["notices"] == 0  # the shape replay builds
+    sink.handle([_retire(OJS, PUB, 3)])
+    after = _graph(driver)
+    assert after["contracts"] == [PUB]
+    assert after["awarded"] == 1 and after["awarded_to"] == 1
