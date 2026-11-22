@@ -13,7 +13,7 @@ import datetime as dt
 import pytest
 from fontem_event_schemas import EventEnvelope
 
-from neo4j_sink.cypher import render_upsert_listing
+from neo4j_sink.cypher import render_unlink_listing, render_upsert_listing
 from neo4j_sink.listing import RETIRE_LISTING
 from neo4j_sink.rebuild_listings import delete_listings, fold, write_listings
 from tests.test_contract_chain_replay import neo4j, sink, _docker_available  # noqa: F401
@@ -21,10 +21,21 @@ from tests.test_contract_chain_replay import neo4j, sink, _docker_available  # n
 MOTA = "9d2d9b38-844e-57dc-b350-30241dab71d0"
 AMPLIFON = "a1a1a1a1-0000-5000-8000-000000000001"
 AMERIPRISE = "a2a2a2a2-0000-5000-8000-000000000002"
+BOUYGUES = "cd4d1c19-4e75-5a8e-8fb8-3b2fdb315b8a"
+BIG_YELLOW = "63856f05-5c72-59c4-96c5-621a073319c1"
 
 
 def _listing(ticker, company, **fields):
     return {"ticker": ticker, "company_gmr_id": company, "active": True, **fields}
+
+
+def _unlink(ticker, company, **fields):
+    return {"ticker": ticker, "company_gmr_id": company,
+            "reason": "isin_owned_by_other_lei", **fields}
+
+
+def _up(*payloads):
+    return [("UpsertListing", p) for p in payloads]
 
 
 # ── The key ──────────────────────────────────────────────────────────────────
@@ -54,17 +65,26 @@ def test_a_deactivation_naming_no_venue_retires_the_ticker():
     assert w.primary_key == {"ticker": "MOTA.LS", "company_gmr_id": MOTA}
 
 
+def test_an_unlink_names_the_listing_as_its_upsert_did():
+    assert render_unlink_listing(_unlink(
+        "B9Y", BOUYGUES, exchange="GR", isin="GB0002869419")).primary_key == {
+        "ticker": "B9Y", "venue": "GR", "company_gmr_id": BOUYGUES}
+    isin = "GB0002869419"
+    assert render_unlink_listing(_unlink(
+        isin, BOUYGUES, isin=isin, mic="XLON")).primary_key["venue"] == ""
+
+
 # ── Folding the log ──────────────────────────────────────────────────────────
 
 def test_fold_applies_events_one_by_one():
-    folded = fold([
+    folded = fold(_up(
         _listing("AMP", AMERIPRISE, exchange="US", currency="USD"),
         _listing("AMP", AMPLIFON, exchange="IM", currency="EUR"),
         _listing("EGL", MOTA, exchange="ER"),
         _listing("EGL", MOTA, exchange="PL", isin="PTMEN0AE0005"),
         {"ticker": "EGL", "company_gmr_id": MOTA, "active": False},    # retired
         _listing("EGL", MOTA, exchange="PL"),                           # and back
-    ])
+    ))
     assert list(folded.nodes) == [("AMP", "US"), ("AMP", "IM"), ("EGL", "ER"), ("EGL", "PL")]
     assert folded.nodes[("AMP", "US")]["companies"] == [AMERIPRISE]
     assert folded.nodes[("AMP", "IM")]["props"]["currency"] == "EUR"
@@ -135,8 +155,61 @@ def test_the_rebuild_replaces_ticker_keyed_nodes(neo4j):
         s.run("CREATE (l:Listing {ticker: 'AMP', exchange: 'US'}) "
               "WITH l UNWIND $g AS gid CREATE (:Company {gmr_id: gid})-[:LISTED_AS]->(l)",
               g=[AMERIPRISE, AMPLIFON])
-    folded = fold([_listing("AMP", AMERIPRISE, exchange="US"),
-                   _listing("AMP", AMPLIFON, exchange="IM")])
+    folded = fold(_up(_listing("AMP", AMERIPRISE, exchange="US"),
+                      _listing("AMP", AMPLIFON, exchange="IM")))
     assert delete_listings(driver, pause_s=0) == 1
     assert write_listings(driver, folded, pause_s=0) == 2
     assert _listings(driver) == [("AMP", "IM", AMPLIFON, True), ("AMP", "US", AMERIPRISE, True)]
+
+
+def test_fold_unlinks_one_company_and_keeps_the_listing_for_the_other():
+    folded = fold([
+        *_up(_listing("B9Y", BIG_YELLOW, exchange="GR", isin="GB0002869419"),
+             _listing("B9Y", BOUYGUES, exchange="GR", isin="GB0002869419")),
+        ("UnlinkListing", _unlink("B9Y", BOUYGUES, exchange="GR", isin="GB0002869419")),
+    ])
+    assert folded.nodes[("B9Y", "GR")]["companies"] == [BIG_YELLOW]
+    assert folded.nodes[("B9Y", "GR")]["props"]["active"] is True
+    assert folded.summary()["unlinks"] == 1
+
+
+def test_fold_deactivates_a_listing_its_last_company_is_unlinked_from():
+    folded = fold([
+        *_up(_listing("COST", BOUYGUES, exchange="UN")),
+        ("UnlinkListing", _unlink("COST", BOUYGUES, exchange="UN")),
+    ])
+    assert folded.nodes[("COST", "UN")] == {"props": {"active": False, "exchange": "UN"},
+                                           "companies": []}
+
+
+def test_fold_relinks_when_the_link_is_upserted_again_after_an_unlink():
+    folded = fold([
+        *_up(_listing("COST", BOUYGUES, exchange="UN")),
+        ("UnlinkListing", _unlink("COST", BOUYGUES, exchange="UN")),
+        ("UnlinkListing", _unlink("COST", BOUYGUES, exchange="UN")),   # nothing left to take
+        *_up(_listing("COST", BOUYGUES, exchange="UN")),
+    ])
+    assert folded.nodes[("COST", "UN")]["companies"] == [BOUYGUES]
+    assert folded.nodes[("COST", "UN")]["props"]["active"] is True
+
+
+@needs_docker
+def test_an_unlink_takes_one_company_off_and_leaves_the_listing(sink, neo4j):
+    _, driver = neo4j
+    _companies(driver, BIG_YELLOW, BOUYGUES)
+    sink.handle([_ev(_listing("B9Y", BIG_YELLOW, exchange="GR"), 1),
+                 _ev(_listing("B9Y", BOUYGUES, exchange="GR"), 2),
+                 _ev(_listing("COST", BOUYGUES, exchange="UN"), 3)])
+    sink.handle([
+        EventEnvelope(event_type="UnlinkListing", iri="http://data.fontem.eu/id/Listing/B9Y",
+                      domain="listing", op="upsert", producer="unlink_foreign_listings",
+                      payload=_unlink("B9Y", BOUYGUES, exchange="GR"), seq=4,
+                      ts=dt.datetime(2026, 11, 22, 10, 0, tzinfo=dt.UTC)),
+        EventEnvelope(event_type="UnlinkListing", iri="http://data.fontem.eu/id/Listing/COST",
+                      domain="listing", op="upsert", producer="unlink_foreign_listings",
+                      payload=_unlink("COST", BOUYGUES, exchange="UN"), seq=5,
+                      ts=dt.datetime(2026, 11, 22, 10, 0, tzinfo=dt.UTC))])
+    assert _listings(driver) == [("B9Y", "GR", BIG_YELLOW, True)]
+    with driver.session() as s:
+        cost = s.run("MATCH (l:Listing {ticker: 'COST'}) RETURN l.active AS a").single()
+    assert cost["a"] is False

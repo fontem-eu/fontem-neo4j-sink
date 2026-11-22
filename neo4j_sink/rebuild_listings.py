@@ -4,8 +4,8 @@ Until fontem-neo4j-sink#281 a Listing was keyed by ticker alone: every venue
 of a symbol, and every company using the symbol anywhere, shared one node
 whose exchange and mic were whatever was written last, and the node never
 recorded its company. Those nodes cannot be split in place. This tool reads
-every UpsertListing the log holds, folds them in seq order through the same
-renderer the sink uses (so the result is what the re-keyed sink would have
+every UpsertListing and UnlinkListing the log holds, folds them in seq order
+through the same renderers the sink uses (so the result is what the re-keyed sink would have
 built event by event), then replaces the graph's Listings with the result.
 
 Run it with the neo4j-sink PAUSED and the re-keyed sink image ready to go
@@ -33,14 +33,15 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Iterable, Iterator
 
-from .cypher import render_upsert_listing
+from .cypher import render_unlink_listing, render_upsert_listing
 from .listing import RETIRE_LISTING
 
 logger = logging.getLogger(__name__)
 
 _EVENTS_SQL = (
-    "SELECT payload FROM events.entity_events "
-    "WHERE domain = 'listing' AND event_type = 'UpsertListing' "
+    "SELECT event_type, payload FROM events.entity_events "
+    "WHERE domain = 'listing' "
+    "AND event_type IN ('UpsertListing', 'UnlinkListing') "
     "ORDER BY seq"
 )
 
@@ -65,6 +66,7 @@ class Folded:
     nodes: dict = field(default_factory=dict)   # (ticker, venue) -> node
     events: int = 0
     retirements: int = 0
+    unlinks: int = 0
 
     def summary(self) -> dict:
         """Counts for the dry-run report."""
@@ -72,6 +74,7 @@ class Folded:
         return {
             "events": self.events,
             "retirements": self.retirements,
+            "unlinks": self.unlinks,
             "nodes": len(self.nodes),
             "venue_less_nodes": sum(1 for key in self.nodes if key[1] == ""),
             "nodes_shared_by_companies": shared,
@@ -80,15 +83,20 @@ class Folded:
         }
 
 
-def fold(payloads: Iterable[dict]) -> Folded:
-    """Apply UpsertListing payloads in order, as the sink would one by one:
-    later properties win per field, LISTED_AS edges only accumulate, and a
-    retirement deactivates the company's nodes of that ticker that exist at
-    that point."""
+def fold(events: Iterable[tuple[str, dict]]) -> Folded:
+    """Apply (event_type, payload) pairs in order, as the sink would one by
+    one: later properties win per field, an UpsertListing adds its LISTED_AS
+    edge, an UnlinkListing takes one away (deactivating a node left with no
+    company), and a retirement deactivates the company's nodes of that
+    ticker that exist at that point."""
     out = Folded()
     keys_of = defaultdict(list)  # (company, ticker) -> [(ticker, venue)]
-    for payload in payloads:
+    for event_type, payload in events:
         out.events += 1
+        if event_type == "UnlinkListing":
+            out.unlinks += 1
+            _unlink(out, keys_of, render_unlink_listing(payload).primary_key)
+            continue
         write = render_upsert_listing(payload)
         if write.label == RETIRE_LISTING:
             out.retirements += 1
@@ -106,16 +114,29 @@ def fold(payloads: Iterable[dict]) -> Folded:
     return out
 
 
-def read_payloads(dsn: str, fetch: int = 10_000) -> Iterator[dict]:
-    """Every UpsertListing payload in seq order, through a server-side
-    cursor so the log is never held in memory at once."""
+def _unlink(out: Folded, keys_of: dict, key: dict) -> None:
+    """Take one company's edge off a folded node, if it has one."""
+    node = out.nodes.get((key["ticker"], key["venue"]))
+    company = key["company_gmr_id"]
+    if node is None or company not in node["companies"]:
+        return
+    node["companies"].remove(company)
+    keys_of[(company, key["ticker"])].remove((key["ticker"], key["venue"]))
+    if not node["companies"]:
+        node["props"]["active"] = False
+
+
+def read_events(dsn: str, fetch: int = 10_000) -> Iterator[tuple[str, dict]]:
+    """Every UpsertListing and UnlinkListing as (event_type, payload), in seq
+    order, through a server-side cursor so the log is never held in memory
+    at once."""
     import psycopg  # pylint: disable=import-outside-toplevel
     with psycopg.connect(dsn) as conn:
         with conn.cursor(name="rebuild_listings") as cur:
             cur.itersize = fetch
             cur.execute(_EVENTS_SQL)
-            for (payload,) in cur:
-                yield payload
+            for event_type, payload in cur:
+                yield event_type, payload
 
 
 def delete_listings(driver, batch: int = 5000, pause_s: float = 0.5,
@@ -166,7 +187,7 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--pause", type=float, default=0.5)
     args = parser.parse_args(argv)
 
-    folded = fold(read_payloads(os.environ["EVENTS_DATABASE_URL"]))
+    folded = fold(read_events(os.environ["EVENTS_DATABASE_URL"]))
     say("folded: %s", folded.summary())
     if args.dry_run:
         return

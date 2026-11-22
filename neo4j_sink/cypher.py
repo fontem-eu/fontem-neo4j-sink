@@ -34,7 +34,7 @@ from neo4j_sink.identity import (
 from neo4j_sink.chain import render_contract_chain
 from neo4j_sink import text_derivations
 from neo4j_sink.petitions import render_upsert_petition
-from neo4j_sink.listing import RETIRE_LISTING, listing_venue
+from neo4j_sink.listing import RETIRE_LISTING, listing_venue, render_unlink_listing
 from neo4j_sink.trade import render_upsert_trade_flow, render_upsert_trade_total
 from neo4j_sink.conflicts import (
     render_upsert_armed_conflict, render_upsert_territorial_change)
@@ -944,6 +944,7 @@ RENDERERS: dict[str, Callable[[dict], CypherWrite] | None] = {
     "UpsertCompany": render_upsert_company,
     "UpsertInvestmentFund": render_upsert_investment_fund,
     "UpsertListing": render_upsert_listing,
+    "UnlinkListing": render_unlink_listing,
     "UpsertPetition": render_upsert_petition,
     "UpsertSanctionedEntity": render_upsert_sanctioned_entity,
     "UpsertFiling": render_upsert_filing,

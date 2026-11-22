@@ -11,10 +11,11 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from neo4j_sink import rebuild_listings
-from neo4j_sink.cypher import render_upsert_listing
+from neo4j_sink.cypher import render_unlink_listing, render_upsert_listing
 from neo4j_sink.rebuild_listings import delete_listings, fold, write_listings
 
 MOTA = "9d2d9b38-844e-57dc-b350-30241dab71d0"
+BOUYGUES = "cd4d1c19-4e75-5a8e-8fb8-3b2fdb315b8a"
 
 
 class _Driver:
@@ -54,7 +55,9 @@ def test_delete_goes_in_batches_until_one_comes_back_short():
 
 
 def test_write_sends_nodes_in_first_seen_order_in_batches():
-    folded = fold([_listing("EGL", "ER"), _listing("EGL", "PL"), _listing("GALP", "PL")])
+    folded = fold([("UpsertListing", _listing("EGL", "ER")),
+                   ("UpsertListing", _listing("EGL", "PL")),
+                   ("UpsertListing", _listing("GALP", "PL"))])
     driver = _Driver()
     assert write_listings(driver, folded, batch=2, pause_s=0) == 3
     sent = [(r["ticker"], r["venue"], r["companies"]) for _c, p in driver.runs for r in p["rows"]]
@@ -64,11 +67,16 @@ def test_write_sends_nodes_in_first_seen_order_in_batches():
 
 def test_dry_run_reports_and_writes_nothing(monkeypatch, capsys):
     monkeypatch.setenv("EVENTS_DATABASE_URL", "postgres://stub/stub")
-    payloads = [_listing("EGL", "ER"), {"ticker": "EGL", "company_gmr_id": MOTA, "active": False}]
-    with patch.object(rebuild_listings, "read_payloads", return_value=iter(payloads)), \
+    events = [("UpsertListing", _listing("EGL", "ER")),
+              ("UpsertListing", {"ticker": "EGL", "company_gmr_id": MOTA, "active": False}),
+              ("UnlinkListing", {"ticker": "EGL", "company_gmr_id": MOTA, "exchange": "ER",
+                                 "reason": "isin_owned_by_other_lei"})]
+    with patch.object(rebuild_listings, "read_events", return_value=iter(events)), \
          patch("neo4j.GraphDatabase.driver") as driver:
         rebuild_listings.main(["--dry-run"])
-    assert "'retirements': 1" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "'retirements': 1" in out
+    assert "'unlinks': 1" in out
     driver.assert_not_called()
 
 
@@ -100,3 +108,34 @@ def test_the_index_migration_creates_the_ticker_venue_index():
     module.migrate(driver)
     assert [c for c, _p in driver.runs] == [
         "CREATE INDEX listing_ticker_venue IF NOT EXISTS FOR (l:Listing) ON (l.ticker, l.venue)"]
+
+
+def _unlink(ticker, venue, company=BOUYGUES):
+    return render_unlink_listing({"ticker": ticker, "company_gmr_id": company,
+                                  "exchange": venue, "reason": "isin_owned_by_other_lei"})
+
+
+def test_an_unlink_is_sent_as_the_removal_of_one_companys_edge(sink):
+    sink._apply_batch([_unlink("B9Y", "GR")])
+    (cypher, params), = sink._driver.runs
+    assert "DELETE r" in cypher and "SET l.active = false" in cypher
+    assert params["rows"] == [{"ticker": "B9Y", "venue": "GR", "company_gmr_id": BOUYGUES}]
+
+
+def test_a_link_upserted_after_its_unlink_in_one_batch_stands(sink):
+    """One event at a time the upsert would win, so the unlink is dropped."""
+    sink._apply_batch([
+        _unlink("B9Y", "GR"),
+        render_upsert_listing({"ticker": "B9Y", "company_gmr_id": BOUYGUES,
+                               "exchange": "GR", "active": True})])
+    assert not [c for c, _p in sink._driver.runs if "DELETE r" in c]
+
+
+def test_a_link_upserted_before_its_unlink_in_one_batch_goes(sink):
+    sink._apply_batch([
+        render_upsert_listing({"ticker": "B9Y", "company_gmr_id": BOUYGUES,
+                               "exchange": "GR", "active": True}),
+        _unlink("B9Y", "GR"),
+        _unlink("B9Y", "GR", company=MOTA)])
+    (_c, params), = [(c, p) for c, p in sink._driver.runs if "DELETE r" in c]
+    assert [r["company_gmr_id"] for r in params["rows"]] == [BOUYGUES, MOTA]
