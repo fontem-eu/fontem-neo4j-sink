@@ -31,7 +31,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from typing import Iterable, Iterator
 
-from .cypher import RETIRE_LISTING, render_upsert_listing
+from .listing import RETIRE_LISTING, render_upsert_listing
 
 logger = logging.getLogger(__name__)
 

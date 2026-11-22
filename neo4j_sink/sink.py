@@ -25,7 +25,8 @@ from neo4j import exceptions as neo4j_exceptions
 
 from . import retire, text_derivations, translations
 from .chain import apply_contract_chains
-from .cypher import RENDERERS, RETIRE_LISTING, CypherWrite, label_for_graph
+from .cypher import RENDERERS, CypherWrite, label_for_graph
+from .listing import RETIRE_LISTING
 
 logger = logging.getLogger(__name__)
 
