@@ -13,9 +13,11 @@ live after it: a live sink writing ticker-keyed nodes meanwhile would mix
 both shapes. Listings are absent from the graph between the delete and the
 end of the write (readers see no listings for that while).
 
-    EVENTS_DATABASE_URL=... NEO4J_URI=... NEO4J_PASSWORD=... \\
-        python -m neo4j_sink.rebuild_listings --dry-run
-    ... python -m neo4j_sink.rebuild_listings --write
+    python -m neo4j_sink.rebuild_listings --dry-run
+    python -m neo4j_sink.rebuild_listings --write
+
+with the sink's own environment: the events DSN, and Neo4j's URI, user and
+secret, as the sink pod has them.
 
 --dry-run reads and folds, prints what the graph would hold, writes nothing.
 Deletes and writes go in small batches with a pause between them: bulk
