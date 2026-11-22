@@ -26,7 +26,8 @@ from neo4j import exceptions as neo4j_exceptions
 from . import retire, text_derivations, translations
 from .chain import apply_contract_chains
 from .cypher import RENDERERS, CypherWrite, label_for_graph
-from .listing import RETIRE_LISTING
+from .listing import (RETIRE_LISTING, UNLINK_LISTING, apply_unlinks, retire_listings,
+                      unlinks_still_standing)
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +44,7 @@ def _merge_clears(cur, w) -> None:
             set(cur.clear_props or []) | set(w.clear_props))
         for f in w.clear_props:
             cur.set_props.pop(f, None)
+
 
 
 class Neo4jSink(EventConsumer):
@@ -387,11 +389,12 @@ class Neo4jSink(EventConsumer):
         derived = [w for w in writes if w.label == text_derivations.LABEL]
         retirements = [w for w in writes if w.label == retire.LABEL]
         listing_retirements = [w for w in writes if w.label == RETIRE_LISTING]
+        unlinks = unlinks_still_standing(writes)
         nodes = [w for w in writes
                  if w.label not in ("_SameAs", "_NotSameAs", "_Relationship",
                                     "_ContractChain", translations.LABEL,
                                     text_derivations.LABEL, retire.LABEL,
-                                    RETIRE_LISTING)]
+                                    RETIRE_LISTING, UNLINK_LISTING)]
         rel_items = self._flush_nodes(nodes)
         self._flush_extra_relationships(rel_items)
         # After the NOTICE_OF edges: the chain step needs the notice, its
@@ -421,21 +424,10 @@ class Neo4jSink(EventConsumer):
         # retired in the same batch it was listed in ends up inactive, as
         # it would one event at a time.
         if listing_retirements:
-            self._retire_listings(listing_retirements)
-
-    _RETIRE_LISTINGS_CYPHER = (
-        "UNWIND $rows AS row "
-        "MATCH (:Company|InvestmentFund {gmr_id: row.company_gmr_id})"
-        "-[:LISTED_AS]->(l:Listing {ticker: row.ticker}) "
-        "SET l.active = false"
-    )
-
-    def _retire_listings(self, writes: list[CypherWrite]) -> None:
-        """Deactivate a company's listings of a ticker on every venue.
-        Nothing is created: a retirement names no venue to key a node by."""
-        rows = [dict(w.primary_key) for w in writes]
-        with self._driver.session() as session:
-            session.run(self._RETIRE_LISTINGS_CYPHER, rows=rows)
+            retire_listings(self._driver, listing_retirements)
+        # After the batch's LISTED_AS edges: a link made in the batch goes too.
+        if unlinks:
+            apply_unlinks(self._driver, unlinks)
 
     @staticmethod
     def _collapse_node_writes(nodes: list[CypherWrite]) -> list[CypherWrite]:
