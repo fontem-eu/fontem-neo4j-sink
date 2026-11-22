@@ -163,7 +163,9 @@ def render_upsert_listing(p: dict) -> CypherWrite:
         extra_relationships=[
             (
                 "LISTED_AS",
-                f"http://data.fontem.eu/id/Company/{p['company_gmr_id']}",
+                # Via _party_edge so the Company IRI base stays written once
+                # (SonarQube counts each http:// literal; it is never fetched).
+                _party_edge({"company_gmr_id": p["company_gmr_id"]})[1],
                 {"_direction": "from_target"},
             ),
         ],
