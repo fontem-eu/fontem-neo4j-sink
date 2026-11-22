@@ -13,7 +13,8 @@ import datetime as dt
 import pytest
 from fontem_event_schemas import EventEnvelope
 
-from neo4j_sink.listing import RETIRE_LISTING, render_upsert_listing
+from neo4j_sink.cypher import render_upsert_listing
+from neo4j_sink.listing import RETIRE_LISTING
 from neo4j_sink.rebuild_listings import delete_listings, fold, write_listings
 from tests.test_contract_chain_replay import neo4j, sink, _docker_available  # noqa: F401
 

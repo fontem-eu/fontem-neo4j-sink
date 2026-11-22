@@ -11,7 +11,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from neo4j_sink import rebuild_listings
-from neo4j_sink.listing import render_upsert_listing
+from neo4j_sink.cypher import render_upsert_listing
 from neo4j_sink.rebuild_listings import delete_listings, fold, write_listings
 
 MOTA = "9d2d9b38-844e-57dc-b350-30241dab71d0"
