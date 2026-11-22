@@ -26,7 +26,8 @@ from neo4j import exceptions as neo4j_exceptions
 from . import retire, text_derivations, translations
 from .chain import apply_contract_chains
 from .cypher import RENDERERS, CypherWrite, label_for_graph
-from .listing import RETIRE_LISTING, UNLINK_LISTING, apply_unlinks, unlinks_still_standing
+from .listing import (RETIRE_LISTING, UNLINK_LISTING, apply_unlinks, retire_listings,
+                      unlinks_still_standing)
 
 logger = logging.getLogger(__name__)
 
@@ -423,24 +424,10 @@ class Neo4jSink(EventConsumer):
         # retired in the same batch it was listed in ends up inactive, as
         # it would one event at a time.
         if listing_retirements:
-            self._retire_listings(listing_retirements)
+            retire_listings(self._driver, listing_retirements)
         # After the batch's LISTED_AS edges: a link made in the batch goes too.
         if unlinks:
             apply_unlinks(self._driver, unlinks)
-
-    _RETIRE_LISTINGS_CYPHER = (
-        "UNWIND $rows AS row "
-        "MATCH (:Company|InvestmentFund {gmr_id: row.company_gmr_id})"
-        "-[:LISTED_AS]->(l:Listing {ticker: row.ticker}) "
-        "SET l.active = false"
-    )
-
-    def _retire_listings(self, writes: list[CypherWrite]) -> None:
-        """Deactivate a company's listings of a ticker on every venue.
-        Nothing is created: a retirement names no venue to key a node by."""
-        rows = [dict(w.primary_key) for w in writes]
-        with self._driver.session() as session:
-            session.run(self._RETIRE_LISTINGS_CYPHER, rows=rows)
 
     @staticmethod
     def _collapse_node_writes(nodes: list[CypherWrite]) -> list[CypherWrite]:

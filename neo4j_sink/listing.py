@@ -30,6 +30,22 @@ def listing_venue(p: dict) -> str:
     return (p.get("mic") or p.get("exchange") or "").strip()
 
 
+_RETIRE_CYPHER = (
+    "UNWIND $rows AS row "
+    "MATCH (:Company|InvestmentFund {gmr_id: row.company_gmr_id})"
+    "-[:LISTED_AS]->(l:Listing {ticker: row.ticker}) "
+    "SET l.active = false"
+)
+
+
+def retire_listings(driver, writes: list[CypherWrite]) -> None:
+    """Deactivate a company's listings of a ticker on every venue. Nothing
+    is created: a retirement names no venue to key a node by."""
+    rows = [dict(w.primary_key) for w in writes]
+    with driver.session() as session:
+        session.run(_RETIRE_CYPHER, rows=rows)
+
+
 def render_unlink_listing(p: dict) -> CypherWrite:
     """Withdraw one company's LISTED_AS edge to the Listing its upsert keyed
     by the same fields. The Listing and other companies' edges stay; a
