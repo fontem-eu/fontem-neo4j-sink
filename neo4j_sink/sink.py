@@ -778,7 +778,7 @@ class Neo4jSink(EventConsumer):
         """
         a_label, a_key = self._iri_to_label_key(w.primary_key["a_iri"])
         b_label, b_key = self._iri_to_label_key(w.primary_key["b_iri"])
-        if a_label != b_label:
+        if not self._same_as_labels_ok(a_label, b_label):
             logger.warning(
                 "AssertSameAs across labels (%s vs %s); skipping",
                 a_label, b_label,
@@ -803,6 +803,10 @@ class Neo4jSink(EventConsumer):
                 ak=a_key, bk=b_key, props=w.set_props,
             )
 
+    @staticmethod  # Company+Authority: one public body, two sources (gitops#765)
+    def _same_as_labels_ok(a_label: str, b_label: str) -> bool:
+        return a_label == b_label or {a_label, b_label} == {"Company", "Authority"}
+
     def _apply_not_same_as(self, w: CypherWrite) -> None:
         """RetractSameAs: record the correction in Neo4j.
 
@@ -819,7 +823,7 @@ class Neo4jSink(EventConsumer):
         """
         a_label, a_key = self._iri_to_label_key(w.primary_key["a_iri"])
         b_label, b_key = self._iri_to_label_key(w.primary_key["b_iri"])
-        if a_label != b_label or a_key == b_key:
+        if not self._same_as_labels_ok(a_label, b_label) or a_key == b_key:
             logger.warning(
                 "RetractSameAs across labels or self-referential "
                 "(%s/%s vs %s/%s); skipping",

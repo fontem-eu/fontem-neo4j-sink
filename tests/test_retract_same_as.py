@@ -107,16 +107,48 @@ def test_assert_same_as_skips_a_self_reference():
     session.run.assert_not_called()
 
 
-def test_assert_same_as_skips_across_labels():
-    """A Company and an Authority are not the same entity, and merging
-    across labels would corrupt every traversal that follows the type."""
+def test_assert_same_as_skips_other_label_mixes():
+    """Only Company <-> Authority may cross labels; a Company and, say, a
+    Listing are not one entity, and merging them would corrupt every
+    traversal that follows the type."""
     sink, session = _sink_with_session()
     w = RENDERERS["AssertSameAs"]({
-        "a_iri": A, "b_iri": "http://data.fontem.eu/id/Authority/bbbb",
+        "a_iri": A, "b_iri": "http://data.fontem.eu/id/Listing/ACME",
         "confidence": 0.9, "method": "lei_match",
     })
     sink._apply_same_as(w)  # pylint: disable=protected-access
     session.run.assert_not_called()
+
+
+def test_a_company_and_an_authority_can_be_one_body():
+    """The Recovery Fund names a region as a :Company recipient; TED holds
+    it as an :Authority. The consolidator asserts them the same body
+    (exact_name_country_company_authority) and the edge must land, each
+    end matched by its own label and key."""
+    sink, session = _sink_with_session()
+    w = RENDERERS["AssertSameAs"]({
+        "a_iri": "http://data.fontem.eu/id/Authority/bbbb", "b_iri": A,
+        "confidence": 0.95, "method": "exact_name_country_company_authority",
+    })
+    sink._apply_same_as(w)  # pylint: disable=protected-access
+    cypher = session.run.call_args[0][0]
+    kwargs = session.run.call_args[1]
+    assert "(a:Authority)" in cypher and "a.authority_id = $ak" in cypher
+    assert "(b:Company" in cypher and "b.gmr_id = $bk" in cypher
+    assert kwargs["ak"] == "bbbb"
+    assert "MERGE (a)-[r:SAME_AS]->(b)" in cypher
+
+
+def test_a_company_authority_retraction_lands():
+    sink, session = _sink_with_session()
+    w = render_retract_same_as({
+        "a_iri": A, "b_iri": "http://data.fontem.eu/id/Authority/bbbb",
+        "reason": "wrong",
+    })
+    sink._apply_not_same_as(w)  # pylint: disable=protected-access
+    cypher = session.run.call_args[0][0]
+    assert "a.gmr_id = $ak" in cypher and "b.authority_id = $bk" in cypher
+    assert "(a)-[s:SAME_AS]-(b) DELETE s" in cypher
 
 
 def test_retraction_clears_the_candidate_and_blocks_the_pair():
@@ -158,7 +190,7 @@ def test_cross_label_retraction_is_skipped():
     sink, session = _sink_with_session()
     w = render_retract_same_as({
         "a_iri": A,
-        "b_iri": "http://data.fontem.eu/id/Authority/bbbb",
+        "b_iri": "http://data.fontem.eu/id/Listing/ACME",
         "reason": "wrong",
     })
     sink._apply_not_same_as(w)  # pylint: disable=protected-access
