@@ -34,6 +34,7 @@ from neo4j_sink.identity import (
 from neo4j_sink.chain import render_contract_chain
 from neo4j_sink import text_derivations
 from neo4j_sink.petitions import render_upsert_petition
+from neo4j_sink.listing import RETIRE_LISTING, listing_venue
 from neo4j_sink.trade import render_upsert_trade_flow, render_upsert_trade_total
 from neo4j_sink.conflicts import (
     render_upsert_armed_conflict, render_upsert_territorial_change)
@@ -141,11 +142,14 @@ def render_upsert_filing(p: dict) -> "CypherWrite | None":
 
 
 def render_upsert_listing(p: dict) -> CypherWrite:
-    """Listing keyed by ticker (mirrors the Neo4j-era schema). The
-    Company → Listing LISTED_AS edge is materialised by the sink
-    via extra_relationships; downstream price + financial fetchers
-    join via the Listing node, not through a property fan-out on
-    Company."""
+    """Listing keyed by (ticker, venue) (#281); the company owns it through a
+    LISTED_AS edge. A deactivation naming no venue (load_openfigi retiring a
+    suspect ticker) deactivates the company's ticker on every venue instead
+    of creating a venue-less node."""
+    if (p.get("active") is False and not p.get("mic")
+            and not p.get("exchange")):
+        return CypherWrite(label=RETIRE_LISTING, set_props={}, primary_key={
+            "ticker": p["ticker"], "company_gmr_id": p["company_gmr_id"]})
     set_props = {
         k: p[k] for k in (
             "exchange", "currency", "active", "isin", "mic",
@@ -154,12 +158,14 @@ def render_upsert_listing(p: dict) -> CypherWrite:
     }
     return CypherWrite(
         label="Listing",
-        primary_key={"ticker": p["ticker"]},
+        primary_key={"ticker": p["ticker"], "venue": listing_venue(p)},
         set_props=set_props,
         extra_relationships=[
             (
                 "LISTED_AS",
-                f"http://data.fontem.eu/id/Company/{p['company_gmr_id']}",
+                # Via _party_edge so the Company IRI base stays written once
+                # (SonarQube counts each http:// literal; it is never fetched).
+                _party_edge({"company_gmr_id": p["company_gmr_id"]})[1],
                 {"_direction": "from_target"},
             ),
         ],

@@ -97,14 +97,14 @@ def test_label_for_graph():
     assert label_for_graph("http://elsewhere") is None
 
 
-def test_listing_keyed_by_ticker_with_listed_as_edge():
+def test_listing_keyed_by_ticker_and_venue_with_listed_as_edge():
     w = render_upsert_listing({
         "ticker": "AAPL",
         "company_gmr_id": "00040372-dad6-5d34-882c-8b8624b4e734",
         "exchange": "US", "currency": "USD", "active": True,
     })
     assert w.label == "Listing"
-    assert w.primary_key == {"ticker": "AAPL"}
+    assert w.primary_key == {"ticker": "AAPL", "venue": "US"}
     assert w.set_props["exchange"] == "US"
     # Company → Listing edge gets materialised as `from_target`
     # (target_iri is the Company; the edge runs Company-[:LISTED_AS]->Listing).
