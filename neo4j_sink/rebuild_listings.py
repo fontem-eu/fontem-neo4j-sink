@@ -70,7 +70,7 @@ class Folded:
             "events": self.events,
             "retirements": self.retirements,
             "nodes": len(self.nodes),
-            "venue_less_nodes": sum(1 for (_, venue) in self.nodes if venue == ""),
+            "venue_less_nodes": sum(1 for key in self.nodes if key[1] == ""),
             "nodes_shared_by_companies": shared,
             "inactive_nodes": sum(1 for n in self.nodes.values()
                                   if n["props"].get("active") is False),
@@ -115,7 +115,8 @@ def read_payloads(dsn: str, fetch: int = 10_000) -> Iterator[dict]:
                 yield payload
 
 
-def delete_listings(driver, batch: int = 5000, pause_s: float = 0.5) -> int:
+def delete_listings(driver, batch: int = 5000, pause_s: float = 0.5,
+                    report=logger.info) -> int:
     """DETACH DELETE every :Listing, a batch at a time."""
     total = 0
     while True:
@@ -124,12 +125,12 @@ def delete_listings(driver, batch: int = 5000, pause_s: float = 0.5) -> int:
         total += deleted
         if deleted < batch:
             return total
-        logger.info("deleted %d listings", total)
+        report("deleted %d listings", total)
         time.sleep(pause_s)
 
 
-def write_listings(driver, folded: Folded, batch: int = 2000,
-                   pause_s: float = 0.5) -> int:
+def write_listings(driver, folded: Folded, batch: int = 2000,  # pylint: disable=too-many-arguments
+                   pause_s: float = 0.5, report=logger.info) -> int:
     """MERGE the folded nodes and their LISTED_AS edges, in first-seen order
     (readers that take a company's first listing keep getting its oldest).
     A company the graph no longer has gets no edge rather than a stub."""
@@ -142,9 +143,14 @@ def write_listings(driver, folded: Folded, batch: int = 2000,
             session.run(_WRITE_BATCH, rows=chunk).consume()
         written += len(chunk)
         if written % (batch * 25) == 0:
-            logger.info("wrote %d of %d listings", written, len(rows))
+            report("wrote %d of %d listings", written, len(rows))
         time.sleep(pause_s)
     return written
+
+
+def say(msg: str, *args) -> None:
+    """Progress for whoever runs the CLI (logger-style arguments)."""
+    print(msg % args if args else msg, flush=True)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -156,11 +162,9 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--batch", type=int, default=2000)
     parser.add_argument("--pause", type=float, default=0.5)
     args = parser.parse_args(argv)
-    logging.basicConfig(level=logging.INFO,
-                        format="%(asctime)s %(levelname)s %(message)s")
 
     folded = fold(read_payloads(os.environ["EVENTS_DATABASE_URL"]))
-    logger.info("folded: %s", folded.summary())
+    say("folded: %s", folded.summary())
     if args.dry_run:
         return
 
@@ -169,9 +173,10 @@ def main(argv: list[str] | None = None) -> None:
         os.environ["NEO4J_URI"],
         auth=(os.environ.get("NEO4J_USER", "neo4j"), os.environ["NEO4J_PASSWORD"]))
     try:
-        logger.info("deleted %d listings", delete_listings(driver, pause_s=args.pause))
-        logger.info("wrote %d listings",
-                    write_listings(driver, folded, batch=args.batch, pause_s=args.pause))
+        say("deleted %d listings", delete_listings(driver, pause_s=args.pause, report=say))
+        written = write_listings(driver, folded, batch=args.batch,
+                                 pause_s=args.pause, report=say)
+        say("wrote %d listings", written)
     finally:
         driver.close()
 

@@ -12,12 +12,10 @@ the re-keyed sink go live:
 """
 from __future__ import annotations
 
-import logging
 import os
 
 from neo4j import GraphDatabase
 
-logger = logging.getLogger(__name__)
 
 STATEMENTS: tuple[str, ...] = (
     "CREATE INDEX listing_ticker_venue IF NOT EXISTS "
@@ -29,15 +27,13 @@ def migrate(driver) -> None:
     """Apply the statements."""
     with driver.session() as session:
         for stmt in STATEMENTS:
-            logger.info("applying: %s", stmt)
+            print(f"applying: {stmt}", flush=True)
             session.run(stmt)
-    logger.info("listing venue index migration complete")
+    print("listing venue index migration complete", flush=True)
 
 
 def main() -> None:
     """CLI entry point."""
-    logging.basicConfig(
-        level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     driver = GraphDatabase.driver(
         os.environ["NEO4J_URI"],
         auth=(os.environ.get("NEO4J_USER", "neo4j"),
