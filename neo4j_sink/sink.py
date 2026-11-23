@@ -983,6 +983,7 @@ class Neo4jSink(EventConsumer):
         # the COW territorial change number.
         "ArmedConflict": "conflict_id",
         "TerritorialChange": "change_id",
+        "Venue": "mic",  # UpsertVenue (venue.py), the ISO 10383 MIC
         "ExchangeRate": "date",  # composite key, but date is the discriminator
     }
 
