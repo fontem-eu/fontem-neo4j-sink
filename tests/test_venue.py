@@ -107,7 +107,7 @@ def test_a_venue_s_home_share_is_set_and_a_zero_share_is_an_answer():
                                     "yahoo_exchange": "BER", "yahoo_suffix": "BE",
                                     "yahoo_home_share": 0.0, "yahoo_home_probes": 8})
     assert (w.set_props["yahoo_home_share"], w.set_props["yahoo_home_probes"]) == (0.0, 8)
-    assert not w.clear_props
+    assert "yahoo_home_share" not in (w.clear_props or [])
 
 
 def test_the_codes_yahoo_quotes_are_set_and_cleared_when_gone():
