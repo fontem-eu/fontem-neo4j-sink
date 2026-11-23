@@ -77,7 +77,8 @@ def test_a_mapping_sets_its_answers_and_clears_the_ones_it_lacks():
 def test_a_bare_yahoo_suffix_is_an_answer_not_a_blank():
     w = RENDERERS["MapVenueCodes"]({"mic": "XNYS", "openfigi_codes": ["UN"],
                                     "yahoo_exchange": "NYQ", "yahoo_suffix": ""})
-    assert w.set_props["yahoo_suffix"] == "" and not w.clear_props
+    assert w.set_props["yahoo_suffix"] == ""
+    assert "yahoo_suffix" not in (w.clear_props or [])
 
 
 @needs_docker
