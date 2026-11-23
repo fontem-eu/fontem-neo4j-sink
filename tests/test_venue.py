@@ -71,7 +71,7 @@ def test_a_mapping_sets_its_answers_and_clears_the_ones_it_lacks():
     assert (w.label, w.primary_key) == ("Venue", {"mic": "XNAS"})
     assert w.set_props == {"openfigi_codes": ["UQ", "UW"], "openfigi_probes": 5,
                            "openfigi_answers": 4, "mapped_at": "2026-11-23"}
-    assert w.clear_props == ["yahoo_exchange", "yahoo_suffix"]
+    assert w.clear_props == ["yahoo_exchange", "yahoo_suffix", "yahoo_home_share"]
 
 
 def test_a_bare_yahoo_suffix_is_an_answer_not_a_blank():
@@ -98,3 +98,11 @@ def test_a_later_mapping_replaces_an_answer_that_no_longer_agrees(sink, neo4j):
         row = dict(s.run("MATCH (v:Venue {mic: 'XLIS'}) RETURN v.openfigi_codes AS codes, "
                          "v.yahoo_suffix AS suffix, v.name AS name").single())
     assert row == {"codes": ["PL"], "suffix": None, "name": "EURONEXT - EURONEXT LISBON"}
+
+
+def test_a_venue_s_home_share_is_set_and_a_zero_share_is_an_answer():
+    w = RENDERERS["MapVenueCodes"]({"mic": "XBER", "openfigi_codes": ["GB"],
+                                    "yahoo_exchange": "BER", "yahoo_suffix": "BE",
+                                    "yahoo_home_share": 0.0, "yahoo_home_probes": 8})
+    assert (w.set_props["yahoo_home_share"], w.set_props["yahoo_home_probes"]) == (0.0, 8)
+    assert not w.clear_props
