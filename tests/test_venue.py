@@ -71,7 +71,8 @@ def test_a_mapping_sets_its_answers_and_clears_the_ones_it_lacks():
     assert (w.label, w.primary_key) == ("Venue", {"mic": "XNAS"})
     assert w.set_props == {"openfigi_codes": ["UQ", "UW"], "openfigi_probes": 5,
                            "openfigi_answers": 4, "mapped_at": "2026-11-23"}
-    assert w.clear_props == ["yahoo_exchange", "yahoo_suffix", "yahoo_home_share"]
+    assert w.clear_props == ["yahoo_exchange", "yahoo_suffix", "yahoo_home_share",
+                             "yahoo_codes"]
 
 
 def test_a_bare_yahoo_suffix_is_an_answer_not_a_blank():
@@ -107,3 +108,13 @@ def test_a_venue_s_home_share_is_set_and_a_zero_share_is_an_answer():
                                     "yahoo_home_share": 0.0, "yahoo_home_probes": 8})
     assert (w.set_props["yahoo_home_share"], w.set_props["yahoo_home_probes"]) == (0.0, 8)
     assert not w.clear_props
+
+
+def test_the_codes_yahoo_quotes_are_set_and_cleared_when_gone():
+    set_ = RENDERERS["MapVenueCodes"]({"mic": "XLON", "openfigi_codes": ["E1", "LN"],
+                                       "yahoo_exchange": "LSE", "yahoo_suffix": "L",
+                                       "yahoo_codes": ["LN"]})
+    gone = RENDERERS["MapVenueCodes"]({"mic": "XLON", "openfigi_codes": ["E1", "LN"],
+                                       "yahoo_exchange": "LSE", "yahoo_suffix": "L"})
+    assert set_.set_props["yahoo_codes"] == ["LN"]
+    assert "yahoo_codes" in gone.clear_props
