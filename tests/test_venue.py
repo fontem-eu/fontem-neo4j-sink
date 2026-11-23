@@ -61,3 +61,40 @@ def test_a_later_record_updates_the_venue_and_keeps_what_it_does_not_name(sink, 
             "v.expires AS expires, v.country AS country")]
     assert rows == [{"mic": "XLIS", "status": "EXPIRED", "expires": "2026-12-01",
                      "country": "PRT"}]
+
+
+def test_a_mapping_sets_its_answers_and_clears_the_ones_it_lacks():
+    w = RENDERERS["MapVenueCodes"]({
+        "mic": "XNAS", "openfigi_codes": ["UQ", "UW"], "yahoo_exchange": None,
+        "yahoo_suffix": None, "openfigi_probes": 5, "openfigi_answers": 4,
+        "mapped_at": "2026-11-23"})
+    assert (w.label, w.primary_key) == ("Venue", {"mic": "XNAS"})
+    assert w.set_props == {"openfigi_codes": ["UQ", "UW"], "openfigi_probes": 5,
+                           "openfigi_answers": 4, "mapped_at": "2026-11-23"}
+    assert w.clear_props == ["yahoo_exchange", "yahoo_suffix"]
+
+
+def test_a_bare_yahoo_suffix_is_an_answer_not_a_blank():
+    w = RENDERERS["MapVenueCodes"]({"mic": "XNYS", "openfigi_codes": ["UN"],
+                                    "yahoo_exchange": "NYQ", "yahoo_suffix": ""})
+    assert w.set_props["yahoo_suffix"] == "" and not w.clear_props
+
+
+@needs_docker
+def test_a_later_mapping_replaces_an_answer_that_no_longer_agrees(sink, neo4j):
+    _, driver = neo4j
+    sink.handle([_ev(XLIS, 1)])
+    mapped = {"mic": "XLIS", "openfigi_codes": ["PL"], "yahoo_exchange": "LIS",
+              "yahoo_suffix": "LS"}
+
+    def _map(payload, seq):
+        return EventEnvelope(
+            event_type="MapVenueCodes", iri="urn:mic:XLIS", domain="venue", op="upsert",
+            payload=payload, producer="map_venues", seq=seq,
+            ts=dt.datetime(2026, 11, 23, 9, 0, tzinfo=dt.UTC))
+    sink.handle([_map(mapped, 2)])
+    sink.handle([_map({**mapped, "yahoo_exchange": None, "yahoo_suffix": None}, 3)])
+    with driver.session() as s:
+        row = dict(s.run("MATCH (v:Venue {mic: 'XLIS'}) RETURN v.openfigi_codes AS codes, "
+                         "v.yahoo_suffix AS suffix, v.name AS name").single())
+    assert row == {"codes": ["PL"], "suffix": None, "name": "EURONEXT - EURONEXT LISBON"}

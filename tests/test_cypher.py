@@ -523,6 +523,7 @@ def test_renderer_registry_covers_all_event_types():
         "UpsertPetition", "UpsertSanctionedEntity", "UpsertFiling",
         "UpsertAuthority", "TranslateAuthorityName", "UpsertContract",
         "RetireContractNotice", "UnlinkListing", "UpsertVenue",
+        "MapVenueCodes",
         "TranslateContractTitle", "TranslateDisclosureTitle",
         "SummarizePetitionObjectives", "TranslateDisclosureText", "SummarizeDisclosureText",
         "UpsertFrameworkAgreement",

@@ -39,8 +39,9 @@ from neo4j_sink.trade import render_upsert_trade_flow, render_upsert_trade_total
 from neo4j_sink.conflicts import (
     render_upsert_armed_conflict, render_upsert_territorial_change)
 from neo4j_sink import translations as title_translations
+from neo4j_sink.exchange_rate import render_upsert_exchange_rate
 from neo4j_sink.retire import render_retire_contract_notice
-from neo4j_sink.venue import render_upsert_venue
+from neo4j_sink.venue import render_map_venue_codes, render_upsert_venue
 from neo4j_sink.writes import CypherWrite
 
 
@@ -922,23 +923,6 @@ def render_upsert_disclosure(p: dict) -> CypherWrite:
     )
 
 
-def render_upsert_exchange_rate(p: dict) -> CypherWrite:
-    """ExchangeRate keyed by (base, target, date). Three-part
-    composite primary key — the sink layer handles MERGE on it."""
-    set_props = {"rate": float(p["rate"])}
-    if src := p.get("source"):
-        set_props["source"] = src
-    return CypherWrite(
-        label="ExchangeRate",
-        primary_key={
-            "base": p["base"],
-            "target": p["target"],
-            "date": p["date"],
-        },
-        set_props=set_props,
-    )
-
-
 RENDERERS: dict[str, Callable[[dict], CypherWrite] | None] = {
     "BeginGraphReplace": None,
     "EndGraphReplace": None,
@@ -947,6 +931,7 @@ RENDERERS: dict[str, Callable[[dict], CypherWrite] | None] = {
     "UpsertListing": render_upsert_listing,
     "UnlinkListing": render_unlink_listing,
     "UpsertVenue": render_upsert_venue,
+    "MapVenueCodes": render_map_venue_codes,
     "UpsertPetition": render_upsert_petition,
     "UpsertSanctionedEntity": render_upsert_sanctioned_entity,
     "UpsertFiling": render_upsert_filing,
