@@ -27,7 +27,7 @@ def render_upsert_venue(p: dict) -> CypherWrite:
 # is stated every time; one that is null (or an empty code list) clears the
 # property, so a mapping that no longer agrees does not linger.
 _MAPPING_ANSWERS = ("openfigi_codes", "yahoo_exchange", "yahoo_suffix",
-                    "yahoo_home_share")
+                    "yahoo_home_share", "yahoo_codes")
 _MAPPING_COUNTS = ("openfigi_probes", "openfigi_answers", "yahoo_probes",
                    "yahoo_agreeing", "yahoo_home_probes", "mapped_at")
 
