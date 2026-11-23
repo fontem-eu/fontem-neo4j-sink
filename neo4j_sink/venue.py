@@ -26,9 +26,10 @@ def render_upsert_venue(p: dict) -> CypherWrite:
 # MapVenueCodes: what OpenFIGI and Yahoo Finance call the venue. Each answer
 # is stated every time; one that is null (or an empty code list) clears the
 # property, so a mapping that no longer agrees does not linger.
-_MAPPING_ANSWERS = ("openfigi_codes", "yahoo_exchange", "yahoo_suffix")
+_MAPPING_ANSWERS = ("openfigi_codes", "yahoo_exchange", "yahoo_suffix",
+                    "yahoo_home_share")
 _MAPPING_COUNTS = ("openfigi_probes", "openfigi_answers", "yahoo_probes",
-                   "yahoo_agreeing", "mapped_at")
+                   "yahoo_agreeing", "yahoo_home_probes", "mapped_at")
 
 
 def render_map_venue_codes(p: dict) -> CypherWrite:
