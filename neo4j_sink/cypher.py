@@ -118,7 +118,7 @@ def render_upsert_filing(p: dict) -> "CypherWrite | None":
     set_props = {
         "source": p["source"],
         **{k: p[k] for k in (
-            "filing_date", "revenue", "gross_profit",
+            "filing_date", "currency", "revenue", "gross_profit",
             "operating_income", "net_income", "eps",
             "total_assets", "total_liabilities", "equity",
             "cash_and_equivalents", "cash", "capex",
