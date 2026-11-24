@@ -564,6 +564,14 @@ def test_name_clean_fragment_skipped_when_name_missing():
     assert Neo4jSink._name_clean_fragment("Company", has_name=False) == ""
 
 
+def test_filing_stores_the_currency_its_amounts_are_in():
+    """Without it the page labelled every filing in dollars."""
+    w = render_upsert_filing({"gmr_id": "a", "year": 2022, "source": "esef",
+                              "currency": "EUR", "revenue": 3.806e9})
+    assert w.set_props["currency"] == "EUR"
+    assert w.set_props["revenue"] == 3.806e9
+
+
 def test_filing_rejects_implausible_year():
     # Botched XBRL period-end → no FinancialYear write (mirrors loader guard);
     # keeps a queue reprocess from replaying old junk-year events.
