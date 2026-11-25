@@ -5,7 +5,8 @@ the register's links from a person to a company."""
 import importlib.util
 from pathlib import Path
 
-from neo4j_sink.cypher import RENDERERS, render_upsert_person
+from neo4j_sink.cypher import RENDERERS
+from neo4j_sink.person import render_upsert_person
 from neo4j_sink.sink import Neo4jSink
 
 PERSON = {
