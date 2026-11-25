@@ -102,6 +102,26 @@ def render_upsert_sanctioned_entity(p: dict) -> CypherWrite:
     )
 
 
+#: UpsertPerson fields the node takes, all but the key (gmr_id).
+_PERSON_FIELDS = ("name", "first_name", "last_name", "aliases", "nationality",
+                  "country", "birth_date", "id_number", "source_dataset", "ftm_id")
+
+
+def render_upsert_person(p: dict) -> CypherWrite:
+    """A natural person a national company register names (Zucman Z2, the
+    owner's decision of 2026-11-25), MERGEd on gmr_id. Only what the
+    register gave is set: a later export that omits a field leaves the
+    stored value alone rather than blanking it."""
+    set_props = {k: p.get(k) for k in _PERSON_FIELDS}
+    if set_props.get("aliases") is not None:
+        set_props["aliases"] = list(set_props["aliases"])
+    return CypherWrite(
+        label="Person",
+        primary_key={"gmr_id": p["gmr_id"]},
+        set_props={k: v for k, v in set_props.items() if v is not None},
+    )
+
+
 def render_upsert_filing(p: dict) -> "CypherWrite | None":
     """Filing is keyed by (gmr_id, year) per the Neo4j-era schema.
     Source is on the node, not in the key — Filing-EDGAR and
@@ -934,6 +954,7 @@ RENDERERS: dict[str, Callable[[dict], CypherWrite] | None] = {
     "MapVenueCodes": render_map_venue_codes,
     "UpsertPetition": render_upsert_petition,
     "UpsertSanctionedEntity": render_upsert_sanctioned_entity,
+    "UpsertPerson": render_upsert_person,
     "UpsertFiling": render_upsert_filing,
     "UpsertAuthority": render_upsert_authority,
     "TranslateAuthorityName": render_translate_authority_name,
