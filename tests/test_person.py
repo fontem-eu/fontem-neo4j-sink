@@ -58,3 +58,30 @@ def test_the_migration_makes_gmr_id_unique_on_person():
     joined = " ".join(mod.STATEMENTS)
     assert "FOR (p:Person) REQUIRE p.gmr_id IS UNIQUE" in joined
     assert "ON (p.name_clean)" in joined
+
+
+def test_a_batched_person_gets_its_name_cleaned_too():
+    """Register loaders emit in batches, which take the UNWIND path: the
+    first shared load (2026-11-25) left 5,298 people without name_clean
+    because that path listed only Company and Authority."""
+    sink = Neo4jSink.__new__(Neo4jSink)
+    ran = []
+
+    class _Session:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+        def run(self, cypher, **_):
+            ran.append(cypher)
+
+    class _Driver:
+        def session(self):
+            return _Session()
+
+    sink._driver = _Driver()
+    w = render_upsert_person(PERSON)
+    sink._unwind_merge_nodes("Person", ("gmr_id",), [], [w])
+    assert "name_clean = CASE WHEN row.props.name IS NOT NULL" in ran[0]
