@@ -21,7 +21,6 @@ from fontem_event_schemas.integrity import contract_red_flags
 
 from neo4j_sink.cleaning import (
     CONTRACT_FRAMEWORK_FIELDS,
-    call_off_edge,
     render_upsert_framework_agreement,
     withheld_suppliers,
 )
@@ -32,6 +31,8 @@ from neo4j_sink.identity import (
 # Re-exported: CypherWrite lived here until identity.py needed it
 # too, and every caller and test imports it from this module.
 from neo4j_sink.chain import render_contract_chain
+from neo4j_sink.contract_edges import contract_entity_edges as _contract_entity_edges
+from neo4j_sink.contract_edges import party_edge as _party_edge
 from neo4j_sink import text_derivations
 from neo4j_sink.person import render_upsert_person
 from neo4j_sink.petitions import render_upsert_petition
@@ -308,6 +309,8 @@ def render_upsert_contract(p: dict) -> "CypherWrite | list[CypherWrite]":
     modification back onto the :Contract label. Those render as a :Notice
     instead.
     """
+    if p.get("source") not in (None, "ted"):
+        return _render_register_contract(p)
     if set(p).issubset(_ROLLUP_ONLY_KEYS):
         # A collapse_modifications value rollup.
         if p.get("contract_key") is not None:
@@ -387,11 +390,15 @@ _NOTICE_ONLY_FIELDS = frozenset({
     "notice_language", "eforms_sdk", "value_raw", "tenders_received_raw",
 })
 
-# Edge props carried per parties[] item onto AWARDED_TO / BID_ON.
-_PARTY_EDGE_PROPS: tuple[str, ...] = (
-    "rank", "is_consortium_member", "tendering_party_id",
-    "match_tier", "match_confidence", "match_layer",
+# A contract from a national register (UpsertContract.source, e.g.
+# "base-pt": Portugal's BASE) carries these besides the notice fields.
+_REGISTER_FIELDS: tuple[str, ...] = (
+    "source", "source_id", "source_procedure_id", "signed_date",
+    "decision_date", "contract_type", "procedure_type_raw",
+    "base_price_eur", "effective_price_eur", "contract_status",
+    "notice_reference", "execution_days",
 )
+
 
 
 def _value_clears(p: dict) -> "list[str] | None":
@@ -519,53 +526,6 @@ def _render_notice(p: dict) -> CypherWrite:
     )
 
 
-def _contract_entity_edges(p: dict) -> "list[tuple[str, str, dict]]":
-    """AWARDED / AWARDED_TO from the legacy top-level keys, plus the
-    parties[] fan-out: winners get AWARDED_TO (Contract->Company) with
-    the party props on the edge; named tenderers (losing bidders named
-    on the notice) get BID_ON (Company->Contract). The primary winner
-    usually appears both as company_gmr_id and as a parties[] winner —
-    same rel type + endpoints, so the MERGEs coalesce onto one edge.
-    A call-off adds CALL_OFF_OF (Contract->FrameworkAgreement)."""
-    extras: list[tuple[str, str, dict]] = []
-    if aid := p.get("authority_id"):
-        extras.append((
-            "AWARDED",
-            f"http://data.fontem.eu/id/Authority/{aid}",
-            {"_direction": "from_target"},
-        ))
-    if cid := p.get("company_gmr_id"):
-        edge_props = {"_direction": "from_source"}
-        for mk in ("match_tier", "match_confidence", "match_layer"):
-            if p.get(mk) is not None:
-                edge_props[mk] = p[mk]
-        extras.append((
-            "AWARDED_TO",
-            f"http://data.fontem.eu/id/Company/{cid}",
-            edge_props,
-        ))
-    extras.extend(_party_edge(party) for party in p.get("parties") or [])
-    if call_off := call_off_edge(p):
-        extras.append(call_off)
-    return extras
-
-
-def _party_edge(party: dict) -> "tuple[str, str, dict]":
-    """One parties[] item -> its edge triple. Winners point outward
-    (Contract->Company AWARDED_TO); named tenderers point inward
-    (Company->Contract BID_ON)."""
-    is_winner = party.get("role") == "winner"
-    props = {"_direction": "from_source" if is_winner else "from_target"}
-    for k in _PARTY_EDGE_PROPS:
-        if party.get(k) is not None:
-            props[k] = party[k]
-    return (
-        "AWARDED_TO" if is_winner else "BID_ON",
-        f"http://data.fontem.eu/id/Company/{party['company_gmr_id']}",
-        props,
-    )
-
-
 def _entity_value_props(p: dict, guarded: dict) -> "float | None":
     """Fold this emit's value/clear props into ``guarded`` and return the
     award value (the figure an award notice stamps as award_value).
@@ -630,6 +590,36 @@ def _render_contract_entity(p: dict) -> CypherWrite:
         set_props=guarded,
         extra_relationships=_contract_entity_edges(p) or None,
         guard_prop="canonical_publication_date",
+        always_props=always,
+    )
+
+
+def _render_register_contract(p: dict) -> CypherWrite:
+    """A contract from a national register (``source`` set, e.g. "base-pt").
+
+    The register publishes the contract itself, not notices about it: one
+    :Contract entity keyed by contract_key ("base-pt:<idcontrato>"), no
+    :Notice, no modification chain. A re-published record (the register's
+    yearly files are re-pulled) restates the same entity, so the last write
+    wins. The edges are the ones a TED contract gets -- AWARDED from the
+    buyer, AWARDED_TO each winner, BID_ON from each bidder who did not win
+    -- so every contract query reads it unchanged; an aggregate that must
+    not count a TED-covered register contract twice follows COVERED_BY."""
+    props = {
+        k: p[k] for k in (*_NOTICE_FIELDS, *_REGISTER_FIELDS)
+        if k not in _NOTICE_ONLY_FIELDS and p.get(k) is not None
+    }
+    props.update(withheld_suppliers(p))
+    props.update(contract_red_flags(p))
+    always: dict = {"is_current": True}
+    if (value := p.get("value_eur")) is not None:
+        props["current_value"] = value
+        always["award_value"] = value
+    return CypherWrite(
+        label="Contract",
+        primary_key={"contract_key": p["contract_key"]},
+        set_props=props,
+        extra_relationships=_contract_entity_edges(p) or None,
         always_props=always,
     )
 
