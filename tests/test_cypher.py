@@ -520,7 +520,7 @@ def test_renderer_registry_covers_all_event_types():
     expected = {
         "BeginGraphReplace", "EndGraphReplace",
         "UpsertCompany", "UpsertInvestmentFund", "UpsertListing",
-        "UpsertPetition", "UpsertSanctionedEntity", "UpsertFiling",
+        "UpsertPetition", "UpsertSanctionedEntity", "UpsertPerson", "UpsertFiling",
         "UpsertAuthority", "TranslateAuthorityName", "UpsertContract",
         "RetireContractNotice", "UnlinkListing", "UpsertVenue",
         "MapVenueCodes",

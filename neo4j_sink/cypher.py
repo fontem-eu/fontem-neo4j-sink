@@ -33,6 +33,7 @@ from neo4j_sink.identity import (
 # too, and every caller and test imports it from this module.
 from neo4j_sink.chain import render_contract_chain
 from neo4j_sink import text_derivations
+from neo4j_sink.person import render_upsert_person
 from neo4j_sink.petitions import render_upsert_petition
 from neo4j_sink.listing import RETIRE_LISTING, listing_venue, render_unlink_listing
 from neo4j_sink.trade import render_upsert_trade_flow, render_upsert_trade_total
@@ -934,6 +935,7 @@ RENDERERS: dict[str, Callable[[dict], CypherWrite] | None] = {
     "MapVenueCodes": render_map_venue_codes,
     "UpsertPetition": render_upsert_petition,
     "UpsertSanctionedEntity": render_upsert_sanctioned_entity,
+    "UpsertPerson": render_upsert_person,
     "UpsertFiling": render_upsert_filing,
     "UpsertAuthority": render_upsert_authority,
     "TranslateAuthorityName": render_translate_authority_name,

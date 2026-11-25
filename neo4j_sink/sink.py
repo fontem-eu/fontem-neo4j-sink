@@ -292,7 +292,7 @@ class Neo4jSink(EventConsumer):
 
     @staticmethod
     def _name_clean_fragment(label: str, has_name: bool) -> str:
-        """For Company/Authority writes that include `name`, also
+        """For Company/Authority/Person writes that include `name`, also
         materialise `name_clean = apoc.text.clean(name)`. This is
         the property the consolidator's resolver + dedup rules now
         look up via a range index — without this fragment they'd
@@ -301,7 +301,7 @@ class Neo4jSink(EventConsumer):
 
         Returns a Cypher SET fragment to append, or "" if N/A.
         """
-        if label not in ("Company", "Authority") or not has_name:
+        if label not in ("Company", "Authority", "Person") or not has_name:
             return ""
         return ", n.name_clean = apoc.text.clean(row.name)"
 
