@@ -31,6 +31,12 @@ from .listing import (RETIRE_LISTING, UNLINK_LISTING, apply_unlinks, retire_list
 
 logger = logging.getLogger(__name__)
 
+#: Labels whose name the sink also stores cleaned (apoc.text.clean): the
+#: range index the resolver, the dedup rules and the person search seek on.
+#: One list for both write paths -- the per-event MERGE and the batched
+#: UNWIND -- so a label added to one cannot be missing from the other.
+NAME_CLEAN_LABELS = ("Company", "Authority", "Person")
+
 
 def _merge_clears(cur, w) -> None:
     """Sequential-apply equivalence for clears: a later SET revives a
@@ -301,7 +307,7 @@ class Neo4jSink(EventConsumer):
 
         Returns a Cypher SET fragment to append, or "" if N/A.
         """
-        if label not in ("Company", "Authority", "Person") or not has_name:
+        if label not in NAME_CLEAN_LABELS or not has_name:
             return ""
         return ", n.name_clean = apoc.text.clean(row.name)"
 
@@ -537,7 +543,7 @@ class Neo4jSink(EventConsumer):
             # arrived. Clear it here too.
             f" REMOVE n._stub"
         )
-        if label in ("Company", "Authority"):
+        if label in NAME_CLEAN_LABELS:
             # Materialise name_clean for the resolver range index, but
             # only when this row carries a name — rows in one group can
             # now vary since SET uses += row.props.
