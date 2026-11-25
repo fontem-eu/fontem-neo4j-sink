@@ -26,6 +26,7 @@ from neo4j import exceptions as neo4j_exceptions
 from . import retire, text_derivations, translations
 from .chain import apply_contract_chains
 from .cypher import RENDERERS, CypherWrite, label_for_graph
+from .stamps import source_stamp
 from .listing import (RETIRE_LISTING, UNLINK_LISTING, apply_unlinks, retire_listings,
                       unlinks_still_standing)
 
@@ -692,7 +693,7 @@ class Neo4jSink(EventConsumer):
                 f"MATCH (a:{self._match_label(a_label)} {{ {a_field}: row.ak }}) "
                 f"MATCH (b:{self._match_label(b_label)} {{ {b_field}: row.bk }}) "
                 f"MERGE (a)-[r:{rel_type}]->(b) "
-                f"SET r += row.props"
+                f"SET r += row.props" + source_stamp(rel_type)
             )
             rows = [{"ak": ak, "bk": bk, "props": props}
                     for ak, bk, props in items]
@@ -880,7 +881,7 @@ class Neo4jSink(EventConsumer):
                 f"MATCH (b:{self._match_label(b_label)} "
                 f"{{ {b_field}: $bk }}) "
                 f"MERGE (a)-[r:{rel_type}]->(b) "
-                f"SET r += $props",
+                f"SET r += $props" + source_stamp(rel_type),
                 ak=a_key, bk=b_key, props=w.set_props,
             )
 
