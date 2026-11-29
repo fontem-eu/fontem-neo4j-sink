@@ -18,7 +18,7 @@ RUN pip install --no-cache-dir /tmp/wheels/*.whl .
 RUN pip uninstall -y pip
 
 # ── runtime: distroless; neo4j_sink installed into the venv ───────────────────
-FROM cgr.void42.internal/chainguard/python:latest@sha256:884deb80d867bc984df53f9f2e2a205b9c2922c53ec992fcbeeb1ad7aad711c3
+FROM cgr.void42.internal/chainguard/python:latest@sha256:f166d50e3c50e03e7648641203735fabb68d9f762e6739a15d4e2bde4ae2f24f
 WORKDIR /app
 COPY --from=build /venv /venv
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
