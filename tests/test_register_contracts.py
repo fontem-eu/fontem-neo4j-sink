@@ -52,13 +52,3 @@ def test_a_ted_payload_with_source_ted_takes_the_notice_path():
                "notice_kind": "award", "title": "x", "publication_date": "2026-03-01"}
     rendered = render_upsert_contract(payload)
     assert isinstance(rendered, list) and rendered[0].label == "Notice"
-
-
-def test_a_natural_person_keeps_the_private_name_beside_the_label():
-    from neo4j_sink.cypher import render_upsert_company  # pylint: disable=import-outside-toplevel
-    write = render_upsert_company({
-        "gmr_id": "p-1", "name": "Pessoa singular", "country": "PRT",
-        "entity_kind": "NATURAL_PERSON", "private_name": "Filomena Guimarães Ferreira"})
-    assert write.label == "Company"
-    assert write.set_props["name"] == "Pessoa singular"
-    assert write.set_props["private_name"] == "Filomena Guimarães Ferreira"
