@@ -62,10 +62,6 @@ def render_upsert_company(p: dict) -> CypherWrite:
                 "entity_creation_date", "address", "city", "region",
                 "hq_address", "hq_city", "hq_region", "hq_country",
                 "hq_postal_code", "aliases",
-                # A natural-person supplier (entity_kind NATURAL_PERSON):
-                # `name` is a neutral label, the person's name is kept
-                # here and never rendered.
-                "private_name",
             ) if p.get(k) is not None
         },
     )
