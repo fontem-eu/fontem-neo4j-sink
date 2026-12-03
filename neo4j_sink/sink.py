@@ -23,7 +23,7 @@ from fontem_events import EventConsumer
 from neo4j import GraphDatabase
 from neo4j import exceptions as neo4j_exceptions
 
-from . import retire, text_derivations, translations
+from . import register_edges, retire, text_derivations, translations
 from .chain import apply_contract_chains
 from .cypher import RENDERERS, CypherWrite, label_for_graph
 from .stamps import source_stamp
@@ -403,6 +403,7 @@ class Neo4jSink(EventConsumer):
                                     text_derivations.LABEL, retire.LABEL,
                                     RETIRE_LISTING, UNLINK_LISTING)]
         rel_items = self._flush_nodes(nodes)
+        register_edges.clear(self._driver, nodes)
         self._flush_extra_relationships(rel_items)
         # After the NOTICE_OF edges: the chain step needs the notice, its
         # entity and that edge in place.
