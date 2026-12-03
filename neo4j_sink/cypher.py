@@ -61,7 +61,7 @@ def render_upsert_company(p: dict) -> CypherWrite:
                 "jurisdiction", "registration_status",
                 "entity_creation_date", "address", "city", "region",
                 "hq_address", "hq_city", "hq_region", "hq_country",
-                "hq_postal_code", "aliases",
+                "hq_postal_code", "aliases", "nuts",
             ) if p.get(k) is not None
         },
     )
@@ -180,7 +180,7 @@ def render_upsert_authority(p: dict) -> CypherWrite:
     set_props = {
         k: p[k] for k in (
             "name", "country", "authority_type", "national_id",
-            "url", "postal_code", "city", "nuts",
+            "url", "postal_code", "city", "nuts", "main_activity",
         ) if p.get(k) is not None
     }
     return CypherWrite(
@@ -397,6 +397,14 @@ _REGISTER_FIELDS: tuple[str, ...] = (
     "decision_date", "contract_type", "procedure_type_raw",
     "base_price_eur", "effective_price_eur", "contract_status",
     "notice_reference", "execution_days",
+    # The procedure, its notice and the contract's execution and
+    # modifications (fontem-event-schemas REGISTER_CONTRACT_FIELDS, 0.31.0).
+    "legal_basis", "direct_award_reason", "legal_regime",
+    "is_centralised", "is_joint_procurement", "is_green", "framework_title",
+    "closing_date", "end_reason", "price_change_reason", "duration_change_reason",
+    "documents_url", "notice_url", "notice_publication_date", "submission_days",
+    "lot_title", "modification_count", "modification_dates", "modification_values",
+    "modification_grounds", "modified_execution_days",
 )
 
 
@@ -613,7 +621,9 @@ def _render_register_contract(p: dict) -> CypherWrite:
     props.update(contract_red_flags(p))
     always: dict = {"is_current": True}
     if (value := p.get("value_eur")) is not None:
-        props["current_value"] = value
+        # The register's own restated value (its last modification) when it
+        # has one; the award value otherwise.
+        props["current_value"] = p["current_value"] if p.get("current_value") is not None else value
         always["award_value"] = value
     return CypherWrite(
         label="Contract",
