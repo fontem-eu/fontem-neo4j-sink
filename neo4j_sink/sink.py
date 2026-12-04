@@ -23,10 +23,10 @@ from fontem_events import EventConsumer
 from neo4j import GraphDatabase
 from neo4j import exceptions as neo4j_exceptions
 
-from . import register_edges, retire, text_derivations, translations
+from . import register_edges, register_values, retire, text_derivations, translations
 from .chain import apply_contract_chains
 from .cypher import RENDERERS, CypherWrite, label_for_graph
-from .stamps import source_stamp
+from .stamps import edge_stamp
 from .writes import collapse_node_writes, settled
 from .listing import (RETIRE_LISTING, UNLINK_LISTING, apply_unlinks, retire_listings,
                       unlinks_still_standing)
@@ -390,6 +390,9 @@ class Neo4jSink(EventConsumer):
                                     RETIRE_LISTING, UNLINK_LISTING)]
         rel_items = self._flush_nodes(nodes)
         register_edges.clear(self._driver, nodes)
+        # A re-published register contract may restate its price; the
+        # contract it covers shows it (register_values).
+        register_values.restate_after_batch(self._driver, nodes)
         self._flush_extra_relationships(rel_items)
         # After the NOTICE_OF edges: the chain step needs the notice, its
         # entity and that edge in place.
@@ -643,7 +646,7 @@ class Neo4jSink(EventConsumer):
                 f"MATCH (a:{self._match_label(a_label)} {{ {a_field}: row.ak }}) "
                 f"MATCH (b:{self._match_label(b_label)} {{ {b_field}: row.bk }}) "
                 f"MERGE (a)-[r:{rel_type}]->(b) "
-                f"SET r += row.props" + source_stamp(rel_type)
+                f"SET r += row.props" + edge_stamp(rel_type)
             )
             rows = [{"ak": ak, "bk": bk, "props": props}
                     for ak, bk, props in items]
@@ -831,7 +834,7 @@ class Neo4jSink(EventConsumer):
                 f"MATCH (b:{self._match_label(b_label)} "
                 f"{{ {b_field}: $bk }}) "
                 f"MERGE (a)-[r:{rel_type}]->(b) "
-                f"SET r += $props" + source_stamp(rel_type),
+                f"SET r += $props" + edge_stamp(rel_type),
                 ak=a_key, bk=b_key, props=w.set_props,
             )
 
