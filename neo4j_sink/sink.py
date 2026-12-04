@@ -27,6 +27,7 @@ from . import register_edges, retire, text_derivations, translations
 from .chain import apply_contract_chains
 from .cypher import RENDERERS, CypherWrite, label_for_graph
 from .stamps import source_stamp
+from .writes import collapse_node_writes, settled
 from .listing import (RETIRE_LISTING, UNLINK_LISTING, apply_unlinks, retire_listings,
                       unlinks_still_standing)
 
@@ -37,21 +38,6 @@ logger = logging.getLogger(__name__)
 #: One list for both write paths -- the per-event MERGE and the batched
 #: UNWIND -- so a label added to one cannot be missing from the other.
 NAME_CLEAN_LABELS = ("Company", "Authority", "Person")
-
-
-def _merge_clears(cur, w) -> None:
-    """Sequential-apply equivalence for clears: a later SET revives a
-    field an earlier event cleared, and a later clear removes a field
-    an earlier event set."""
-    if cur.clear_props:
-        cur.clear_props = [f for f in cur.clear_props
-                           if f not in w.set_props]
-    if w.clear_props:
-        cur.clear_props = sorted(
-            set(cur.clear_props or []) | set(w.clear_props))
-        for f in w.clear_props:
-            cur.set_props.pop(f, None)
-
 
 
 class Neo4jSink(EventConsumer):
@@ -162,7 +148,7 @@ class Neo4jSink(EventConsumer):
                       pending) -> None:
         """Route each write into the open bracket whose label matches
         it, or into the non-bracketed pending batch."""
-        for write in writes:
+        for write in map(settled, writes):
             target = cls._find_open_bracket(bracket_label, write.label)
             if target is not None:
                 bracket_writes[target].append(write)
@@ -437,44 +423,7 @@ class Neo4jSink(EventConsumer):
         if unlinks:
             apply_unlinks(self._driver, unlinks)
 
-    @staticmethod
-    def _collapse_node_writes(nodes: list[CypherWrite]) -> list[CypherWrite]:
-        """Merge same-(label, primary_key) writes in arrival (seq)
-        order: later set_props win per field, labels union, edges
-        concatenate — so the node is MERGEd once with the same result
-        a sequential per-event apply would give."""
-        collapsed: dict = {}
-        order: list = []
-        for i, w in enumerate(nodes):
-            key = (w.label, tuple(sorted(w.primary_key.items())))
-            if w.guard_prop:
-                # High-water-guarded writes must apply row-by-row: the
-                # in-Cypher guard (not dict merging) decides which
-                # notice's props stick, so two same-key writes in one
-                # batch stay separate UNWIND rows in arrival order.
-                key = (*key, i)
-            cur = collapsed.get(key)
-            if cur is None:
-                collapsed[key] = CypherWrite(
-                    label=w.label,
-                    primary_key=dict(w.primary_key),
-                    set_props=dict(w.set_props),
-                    extra_relationships=list(w.extra_relationships or []),
-                    extra_labels=list(w.extra_labels or []),
-                    clear_props=list(w.clear_props or []) or None,
-                    guard_prop=w.guard_prop,
-                    always_props=dict(w.always_props or {}) or None,
-                )
-                order.append(key)
-                continue
-            cur.set_props.update(w.set_props)
-            _merge_clears(cur, w)
-            if w.extra_labels:
-                cur.extra_labels = sorted(
-                    set(cur.extra_labels) | set(w.extra_labels))
-            if w.extra_relationships:
-                cur.extra_relationships.extend(w.extra_relationships)
-        return [collapsed[k] for k in order]
+    _collapse_node_writes = staticmethod(collapse_node_writes)
 
     def _flush_nodes(self, nodes: list[CypherWrite]) -> list:
         """UNWIND-MERGE node writes grouped by (label, key-shape,

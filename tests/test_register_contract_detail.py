@@ -104,3 +104,17 @@ def test_a_republished_register_contract_keeps_only_its_latest_parties(sink, neo
     sink.handle([_published("c-new", 2)])
     assert _edges(driver) == [("AWARDED", "a-1"), ("AWARDED_TO", "c-new"),
                               ("COVERED_BY", "ted-1"), ("INVITED_TO", "c-inv")]
+
+
+@needs_docker
+def test_a_register_contract_is_counted_and_keeps_its_award_value(sink, neo4j):
+    """is_current and award_value are always_props on a write with no guard:
+    the unguarded batch path used to drop them, so no aggregate (which reads
+    is_current) counted a register contract."""
+    _, driver = neo4j
+    sink.handle([_published("c-1", 1, current_value=150.0)])
+    with driver.session() as s:
+        row = s.run("MATCH (c:Contract {contract_key: 'base-pt:1'}) "
+                    "RETURN c.is_current AS cur, c.award_value AS award, "
+                    "c.current_value AS now").single()
+    assert (row["cur"], row["award"], row["now"]) == (True, 100.0, 150.0)
