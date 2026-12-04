@@ -7,7 +7,7 @@ RENDERERS table) would be a cycle.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 @dataclass
@@ -38,3 +38,17 @@ class CypherWrite:  # pylint: disable=too-many-instance-attributes
     # award_value stamped by an award notice must survive a later
     # modification having already raised the high-water mark).
     always_props: dict | None = None
+
+
+def settled(write: CypherWrite) -> CypherWrite:
+    """``write`` as the sink applies it. ``always_props`` are the props a
+    guarded write sets whatever its guard decides; a write with no guard
+    sets everything, so they are simply more ``set_props``. Folded here,
+    once, because every unguarded path (batch, bracket, per event) reads
+    ``set_props`` only: a register contract's ``is_current`` and
+    ``award_value`` (cypher._render_register_contract) never reached the
+    graph, and every aggregate left Portugal's BASE contracts out."""
+    if write.guard_prop or not write.always_props:
+        return write
+    return replace(write, set_props={**write.set_props, **write.always_props},
+                   always_props=None)

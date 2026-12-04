@@ -27,6 +27,7 @@ from . import register_edges, retire, text_derivations, translations
 from .chain import apply_contract_chains
 from .cypher import RENDERERS, CypherWrite, label_for_graph
 from .stamps import source_stamp
+from .writes import settled
 from .listing import (RETIRE_LISTING, UNLINK_LISTING, apply_unlinks, retire_listings,
                       unlinks_still_standing)
 
@@ -162,7 +163,7 @@ class Neo4jSink(EventConsumer):
                       pending) -> None:
         """Route each write into the open bracket whose label matches
         it, or into the non-bracketed pending batch."""
-        for write in writes:
+        for write in map(settled, writes):
             target = cls._find_open_bracket(bracket_label, write.label)
             if target is not None:
                 bracket_writes[target].append(write)
