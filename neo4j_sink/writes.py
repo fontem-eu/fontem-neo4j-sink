@@ -52,3 +52,56 @@ def settled(write: CypherWrite) -> CypherWrite:
         return write
     return replace(write, set_props={**write.set_props, **write.always_props},
                    always_props=None)
+
+
+def _merge_clears(cur, w) -> None:
+    """Sequential-apply equivalence for clears: a later SET revives a
+    field an earlier event cleared, and a later clear removes a field
+    an earlier event set."""
+    if cur.clear_props:
+        cur.clear_props = [f for f in cur.clear_props
+                           if f not in w.set_props]
+    if w.clear_props:
+        cur.clear_props = sorted(
+            set(cur.clear_props or []) | set(w.clear_props))
+        for f in w.clear_props:
+            cur.set_props.pop(f, None)
+
+
+def collapse_node_writes(nodes: list[CypherWrite]) -> list[CypherWrite]:
+    """Merge same-(label, primary_key) writes in arrival (seq)
+    order: later set_props win per field, labels union, edges
+    concatenate — so the node is MERGEd once with the same result
+    a sequential per-event apply would give."""
+    collapsed: dict = {}
+    order: list = []
+    for i, w in enumerate(nodes):
+        key = (w.label, tuple(sorted(w.primary_key.items())))
+        if w.guard_prop:
+            # High-water-guarded writes must apply row-by-row: the
+            # in-Cypher guard (not dict merging) decides which
+            # notice's props stick, so two same-key writes in one
+            # batch stay separate UNWIND rows in arrival order.
+            key = (*key, i)
+        cur = collapsed.get(key)
+        if cur is None:
+            collapsed[key] = CypherWrite(
+                label=w.label,
+                primary_key=dict(w.primary_key),
+                set_props=dict(w.set_props),
+                extra_relationships=list(w.extra_relationships or []),
+                extra_labels=list(w.extra_labels or []),
+                clear_props=list(w.clear_props or []) or None,
+                guard_prop=w.guard_prop,
+                always_props=dict(w.always_props or {}) or None,
+            )
+            order.append(key)
+            continue
+        cur.set_props.update(w.set_props)
+        _merge_clears(cur, w)
+        if w.extra_labels:
+            cur.extra_labels = sorted(
+                set(cur.extra_labels) | set(w.extra_labels))
+        if w.extra_relationships:
+            cur.extra_relationships.extend(w.extra_relationships)
+    return [collapsed[k] for k in order]
