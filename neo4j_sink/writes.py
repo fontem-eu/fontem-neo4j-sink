@@ -7,7 +7,8 @@ RENDERERS table) would be a cycle.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+import copy
+from dataclasses import dataclass
 
 
 @dataclass
@@ -50,8 +51,10 @@ def settled(write: CypherWrite) -> CypherWrite:
     graph, and every aggregate left Portugal's BASE contracts out."""
     if write.guard_prop or not write.always_props:
         return write
-    return replace(write, set_props={**write.set_props, **write.always_props},
-                   always_props=None)
+    folded = copy.copy(write)
+    folded.set_props = {**write.set_props, **write.always_props}
+    folded.always_props = None
+    return folded
 
 
 def _merge_clears(cur, w) -> None:
