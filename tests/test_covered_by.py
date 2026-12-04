@@ -24,7 +24,8 @@ def test_batched_covered_by_stamps_the_base_contract():
     q = next(c[0] for c in calls if "COVERED_BY" in c[0])
     assert "MERGE (a)-[r:COVERED_BY]->(b)" in q
     assert "SET a.covered = true WITH DISTINCT b AS t" in q
-    assert q.rstrip().endswith("SET t.register_value_eur = signed, t.register_current_value = latest")
+    assert q.rstrip().endswith(
+        "SET t.register_value_eur = signed, t.register_current_value = latest")
 
 
 def test_single_covered_by_stamps_the_base_contract():
