@@ -996,3 +996,17 @@ def test_upsert_disclosure_claims_no_language_it_was_not_given():
         "system": "eu-cohesion", "disclosure_id": "Q1", "title": "Opieka nad dziećmi",
     })
     assert "title_lang" not in w.set_props
+
+
+def test_a_filing_carries_dividends_by_recipient_and_the_tagged_parent():
+    """The wider ESEF set reaches the FinancialYear (event-schemas 0.33.0)."""
+    w = render_upsert_filing({
+        "gmr_id": "a", "year": 2024, "source": "esef", "currency": "EUR",
+        "dividends_paid_owners": 6.492e9, "dividends_paid_nci": 5.56e8,
+        "parent_name": "Christian Dior", "ultimate_parent_name": "Agache SCA",
+        "not_a_filing_field": 1,
+    })
+    assert w.set_props["dividends_paid_nci"] == 5.56e8
+    assert (w.set_props["parent_name"], w.set_props["ultimate_parent_name"]) == (
+        "Christian Dior", "Agache SCA")
+    assert "not_a_filing_field" not in w.set_props
