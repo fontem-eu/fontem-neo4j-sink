@@ -35,6 +35,7 @@ from neo4j_sink.contract_edges import contract_entity_edges as _contract_entity_
 from neo4j_sink.contract_edges import party_edge as _party_edge
 from neo4j_sink import text_derivations
 from neo4j_sink.person import render_upsert_person
+from neo4j_sink.catalogue import render_upsert_data_source, render_upsert_source_category
 from neo4j_sink.petitions import render_upsert_petition
 from neo4j_sink.listing import RETIRE_LISTING, listing_venue, render_unlink_listing
 from neo4j_sink.trade import render_upsert_trade_flow, render_upsert_trade_total
@@ -866,6 +867,8 @@ RENDERERS: dict[str, Callable[[dict], CypherWrite] | None] = {
     "UpsertPetition": render_upsert_petition,
     "UpsertSanctionedEntity": render_upsert_sanctioned_entity,
     "UpsertPerson": render_upsert_person,
+    "UpsertDataSource": render_upsert_data_source,
+    "UpsertSourceCategory": render_upsert_source_category,
     "UpsertFiling": render_upsert_filing,
     "UpsertAuthority": render_upsert_authority,
     "TranslateAuthorityName": render_translate_authority_name,

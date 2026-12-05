@@ -521,6 +521,7 @@ def test_renderer_registry_covers_all_event_types():
         "BeginGraphReplace", "EndGraphReplace",
         "UpsertCompany", "UpsertInvestmentFund", "UpsertListing",
         "UpsertPetition", "UpsertSanctionedEntity", "UpsertPerson", "UpsertFiling",
+        "UpsertDataSource", "UpsertSourceCategory",
         "UpsertAuthority", "TranslateAuthorityName", "UpsertContract",
         "RetireContractNotice", "UnlinkListing", "UpsertVenue",
         "MapVenueCodes",

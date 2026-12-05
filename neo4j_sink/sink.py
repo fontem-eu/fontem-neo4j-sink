@@ -944,6 +944,11 @@ class Neo4jSink(EventConsumer):
         "ArmedConflict": "conflict_id",
         "TerritorialChange": "change_id",
         "Venue": "mic",  # UpsertVenue (venue.py), the ISO 10383 MIC
+        # The source catalogue (catalogue.py): a :DataSource by its slug,
+        # a :SourceCategory by its id. Unique-constrained by
+        # migrations/source_catalogue_constraints_2026_12.py.
+        "DataSource": "source_id",
+        "SourceCategory": "category_id",
         "ExchangeRate": "date",  # composite key, but date is the discriminator
     }
 
