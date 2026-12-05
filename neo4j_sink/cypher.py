@@ -110,6 +110,40 @@ def render_upsert_sanctioned_entity(p: dict) -> CypherWrite:
     )
 
 
+# The FinancialYear properties an UpsertFiling sets. The second block is the
+# wider ESEF set and the identity texts a report tags (event-schemas 0.33.0):
+# dividends by recipient, tax paid, NCI, the balance sheet's main lines, the
+# parent and ultimate parent the report names.
+FILING_FIELDS = (
+    "filing_date", "currency", "revenue", "gross_profit",
+    "operating_income", "net_income", "eps",
+    "total_assets", "total_liabilities", "equity",
+    "cash_and_equivalents", "cash", "capex",
+    "operating_cashflow", "free_cashflow",
+    "current_assets", "current_liabilities",
+    "shares_outstanding", "long_term_debt",
+    "interest_expense", "income_tax_expense",
+    "depreciation_amortization", "inventory",
+    # 0.33.0
+    "profit_before_tax", "profit_loss", "net_income_nci", "comprehensive_income",
+    "eps_diluted", "income_taxes_paid", "current_tax_expense", "deferred_tax_expense",
+    "dividends_paid_owners", "dividends_paid_nci", "dividends_paid_cash",
+    "dividends_received", "employee_benefits_expense", "research_development_expense",
+    "share_buybacks", "interest_paid", "finance_income", "cost_of_sales",
+    "share_of_associates_profit", "proceeds_from_share_issue", "proceeds_from_borrowings",
+    "acquisitions_of_subsidiaries", "disposals_of_subsidiaries",
+    "equity_total", "noncontrolling_interests", "treasury_shares", "issued_capital",
+    "retained_earnings", "goodwill", "intangible_assets", "property_plant_equipment",
+    "noncurrent_assets", "noncurrent_liabilities", "short_term_borrowings",
+    "lease_liabilities_noncurrent", "lease_liabilities_current",
+    "deferred_tax_assets", "deferred_tax_liabilities", "shares_issued",
+    "shares_outstanding_end",
+    "reporting_entity_name", "parent_name", "ultimate_parent_name", "legal_form",
+    "domicile", "country_of_incorporation", "registered_office",
+    "principal_place_of_business",
+)
+
+
 def render_upsert_filing(p: dict) -> "CypherWrite | None":
     """Filing is keyed by (gmr_id, year) per the Neo4j-era schema.
     Source is on the node, not in the key — Filing-EDGAR and
@@ -125,17 +159,7 @@ def render_upsert_filing(p: dict) -> "CypherWrite | None":
         return None
     set_props = {
         "source": p["source"],
-        **{k: p[k] for k in (
-            "filing_date", "currency", "revenue", "gross_profit",
-            "operating_income", "net_income", "eps",
-            "total_assets", "total_liabilities", "equity",
-            "cash_and_equivalents", "cash", "capex",
-            "operating_cashflow", "free_cashflow",
-            "current_assets", "current_liabilities",
-            "shares_outstanding", "long_term_debt",
-            "interest_expense", "income_tax_expense",
-            "depreciation_amortization", "inventory",
-        ) if p.get(k) is not None},
+        **{k: p[k] for k in FILING_FIELDS if p.get(k) is not None},
     }
     return CypherWrite(
         label="FinancialYear",
