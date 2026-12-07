@@ -8,7 +8,10 @@ RENDERERS table) would be a cycle.
 from __future__ import annotations
 
 import copy
+import logging
 from dataclasses import dataclass
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -55,6 +58,48 @@ def settled(write: CypherWrite) -> CypherWrite:
     folded.set_props = {**write.set_props, **write.always_props}
     folded.always_props = None
     return folded
+
+
+def _gapped(value) -> bool:
+    return isinstance(value, (list, tuple)) and any(v is None for v in value)
+
+
+def storable(write: CypherWrite) -> CypherWrite:
+    """``write`` as Neo4j can store it. A property list cannot hold a null
+    (Neo.ClientError.Statement.TypeError), and one such value fails the
+    whole batch, which the consumer then retries forever: on 2026-12-07
+    nine 2012-2019 BASE contracts whose modification_values had a gap
+    ([null, 32310.0], a modification published without a price) held
+    every prod graph write for hours.
+
+    A list with a gap is withheld, not compacted: the register's
+    modification_* lists are positional, and dropping the null would pair
+    a price with the wrong modification. It is also cleared, so the node
+    does not keep an older list this event no longer states -- through
+    clear_props on a plain write, as a null in the props on a guarded one
+    (the guard decides whether the clear applies, as for every other
+    prop). On an edge it is simply not set. The event log keeps it whole."""
+    gapped = [k for k, v in {**write.set_props, **(write.always_props or {})}.items()
+              if _gapped(v)]
+    edges = write.extra_relationships or []
+    if not gapped and not any(_gapped(v) for *_, props in edges for v in (props or {}).values()):
+        return write
+    out = copy.copy(write)
+    out.set_props = {k: v for k, v in write.set_props.items() if k not in gapped}
+    if write.always_props:
+        out.always_props = {k: v for k, v in write.always_props.items() if k not in gapped}
+    if write.guard_prop:
+        out.set_props.update(dict.fromkeys(gapped, None))
+    elif gapped:
+        out.clear_props = sorted(set(write.clear_props or ()) | set(gapped))
+    if edges:
+        out.extra_relationships = [
+            (rel, target, {k: v for k, v in props.items() if not _gapped(v)}
+             if props and any(map(_gapped, props.values())) else props)
+            for rel, target, props in edges]
+    logger.warning("withheld a list with a null (Neo4j stores none): %s %s %s",
+                   write.label, write.primary_key, gapped or "(edge props)")
+    return out
 
 
 def _merge_clears(cur, w) -> None:
