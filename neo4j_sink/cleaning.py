@@ -41,6 +41,10 @@ def withheld_suppliers(p: dict) -> dict:
     return {
         "suppliers_withheld_names": [x["name_raw"] for x in kept],
         "suppliers_withheld_reasons": [x.get("reason") or "" for x in kept],
+        # The name the notice gave the winning bid itself, when the
+        # tenderer organisation was the e-form's template ('' otherwise):
+        # the buyer's text, never an entity (fontem-event-schemas 0.34.0).
+        "suppliers_withheld_declared": [x.get("declared_name") or "" for x in kept],
         "suppliers_withheld_count": len(kept),
     }
 
