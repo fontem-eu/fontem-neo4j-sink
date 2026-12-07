@@ -23,7 +23,7 @@ from fontem_events import EventConsumer
 from neo4j import GraphDatabase
 from neo4j import exceptions as neo4j_exceptions
 
-from . import register_edges, register_values, retire, text_derivations, translations
+from . import register_edges, register_values, retire, ted_winners, text_derivations, translations
 from .chain import apply_contract_chains
 from .cypher import RENDERERS, CypherWrite, label_for_graph
 from .stamps import edge_stamp
@@ -397,6 +397,11 @@ class Neo4jSink(EventConsumer):
         # After the NOTICE_OF edges: the chain step needs the notice, its
         # entity and that edge in place.
         self._apply_contract_chains(chains)
+        # After the chain step, which may move a notice to another entity:
+        # a TED contract keeps the winners its notices name now.
+        dropped = ted_winners.reconcile(self._driver, nodes)
+        if dropped:
+            logger.info("dropped %d AWARDED_TO edges no notice names", dropped)
         # After the entities and their roll-up: a translation applies only
         # to the title the entity shows once this batch has landed.
         if titles:

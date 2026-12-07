@@ -436,6 +436,10 @@ def notice_parties(p: dict) -> dict:
     return out
 
 
+# What notice_parties writes about the winners a notice names.
+_NOTICE_WINNER_FIELDS: tuple[str, ...] = ("winner_ids", "winner_names")
+
+
 def _render_notice(p: dict) -> CypherWrite:
     """The per-notice provenance node. Carries everything the notice
     published (incl. the recomputed integrity red flags — their inputs
@@ -462,7 +466,15 @@ def _render_notice(p: dict) -> CypherWrite:
     set_props.update(notice_parties(p))
     set_props.update(withheld_suppliers(p))
     set_props.update(contract_red_flags(p))
-    clear = _contract_clears(p)
+    clear = list(_contract_clears(p) or [])
+    if "cleaning_rules" in p:
+        # A cleaned TED emit states every winner the notice names, so a
+        # winner it no longer names must go from the notice, and the
+        # notice is marked as stating its winners in full: ted_winners
+        # then drops the contract's AWARDED_TO edges no notice names.
+        set_props["parties_known"] = True
+        clear += [k for k in _NOTICE_WINNER_FIELDS if k not in set_props and k not in clear]
+    clear = clear or None
     if clear:
         for k in clear:
             set_props.pop(k, None)
