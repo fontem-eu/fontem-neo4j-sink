@@ -11,6 +11,12 @@ are the union of several notices.
 
 So after a batch, each TED contract one of its notices touched keeps an
 AWARDED_TO edge only to a winner some notice of it names (Notice.winner_ids).
+"Touched" is the contract the notice hangs off once the batch has landed,
+found through NOTICE_OF: a modification emitted under its own contract_key
+is moved onto its award's contract by the chain step, and reconciling the
+key it was emitted with reached nothing (prod, 2026-12-09: TED 759752-2026
+left its award 19273-2026's stale winner in place).
+
 Only when every notice of the contract states its winners in full
 (parties_known: a cleaned emit, cypher._render_notice) and at least one
 notice exists: a legacy notice that never stated them, or a contract
@@ -20,10 +26,10 @@ known only from a legacy key, keeps its edges. Register contracts
 from __future__ import annotations
 
 _RECONCILE = (
-    "UNWIND $keys AS key "
-    "MATCH (k:Contract {contract_key: key}) "
+    "UNWIND $ids AS nid "
+    "MATCH (:Notice {ted_notice_id: nid})-[:NOTICE_OF]->(k:Contract) "
+    "WITH DISTINCT k "
     "WHERE k.source IS NULL "
-    "AND EXISTS { MATCH (:Notice)-[:NOTICE_OF]->(k) } "
     "AND NOT EXISTS { MATCH (n:Notice)-[:NOTICE_OF]->(k) WHERE n.parties_known IS NULL } "
     "MATCH (k)-[r:AWARDED_TO]->(w) "
     # Only a winner a notice can name: a node without a gmr_id is never
@@ -36,21 +42,21 @@ _RECONCILE = (
 )
 
 
-def stated_contract_keys(writes) -> list[str]:
-    """The contract_key of every notice in a batch that states its winners."""
+def stated_notice_ids(writes) -> list[str]:
+    """The ted_notice_id of every notice in a batch that states its winners."""
     return sorted({
-        w.set_props["contract_key"] for w in writes
+        w.primary_key["ted_notice_id"] for w in writes
         if w.label == "Notice" and (w.set_props or {}).get("parties_known")
-        and w.set_props.get("contract_key")
+        and w.primary_key.get("ted_notice_id")
     })
 
 
 def reconcile(driver, writes) -> int:
     """Drop the AWARDED_TO edges no notice of their contract names any
     more; returns how many were dropped."""
-    keys = stated_contract_keys(writes)
-    if not keys:
+    ids = stated_notice_ids(writes)
+    if not ids:
         return 0
     with driver.session() as session:
-        record = session.run(_RECONCILE, keys=keys).single()
+        record = session.run(_RECONCILE, ids=ids).single()
     return record["dropped"] if record else 0

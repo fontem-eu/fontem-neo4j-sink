@@ -55,3 +55,43 @@ def test_a_notice_that_never_stated_its_winners_keeps_them_all(sink, neo4j):
     sink.handle([_notice(1, "n-a", "co-old"),
                  _notice(2, "n-m", "co-new", kind="modification", date="2026-05-01", **_CLEANED)])
     assert _winners(driver) == ["co-new", "co-old"]
+
+
+def _entity_winners(driver, notice_id):
+    with driver.session() as s:
+        return sorted(r["w"] for r in s.run(
+            "MATCH (:Notice {ted_notice_id: $n})-[:NOTICE_OF]->(k:Contract)-[:AWARDED_TO]->(c) "
+            "RETURN c.gmr_id AS w", n=notice_id))
+
+
+@needs_docker
+def test_a_modification_keyed_elsewhere_reconciles_the_contract_it_joined(sink, neo4j):
+    """Prod, 2026-12-09 (TED 19273-2026 and its modification 759752-2026):
+    the modification is emitted under its own contract_key, and the chain
+    step moves it onto the award's contract. When the modification is the
+    last notice of the contract to state its winners, the reconcile must
+    run on the contract it now hangs off, not on the key it was emitted
+    with, or the award's stale winner (a duplicate node of the company
+    both notices name) outlives the rescan."""
+    _, driver = neo4j
+    award = {"ted_notice_id": "A", "ted_publication_number": "100-2026", "contract_key": "P1",
+             "procedure_id": "P1", "notice_kind": "award", "notice_type": "can-standard",
+             "notice_version": "01", "publication_date": "2026-01-13", "value_eur": 1000.0,
+             "title": "Odbiór odpadów", "authority_id": "auth-1", "country": "POL"}
+    mod = {"ted_notice_id": "M", "ted_publication_number": "200-2026", "contract_key": "P2",
+           "procedure_id": None, "notice_kind": "modification", "notice_type": "can-modif",
+           "notice_version": "02", "modifies_publication_number": "100-2026",
+           "publication_date": "2026-11-02", "value_eur": 1200.0, "authority_id": "auth-1",
+           "country": "POL", "company_gmr_id": "co-1"}
+    # Before the cleaning stage: the award named the twin (a name match).
+    sink.handle([_ev("UpsertContract", dict(award, company_gmr_id="co-twin"), 1),
+                 _ev("UpsertContract", mod, 2)])
+    assert _entity_winners(driver, "A") == ["co-1", "co-twin"]
+    assert _entity_winners(driver, "M") == ["co-1", "co-twin"]   # one contract
+    # The rescan: the award first, while the modification has not stated its
+    # winners yet, so the contract cannot be reconciled...
+    sink.handle([_ev("UpsertContract", dict(award, company_gmr_id="co-1", **_CLEANED), 3)])
+    assert _entity_winners(driver, "A") == ["co-1", "co-twin"]
+    # ...then the modification, the last of its notices to state them.
+    sink.handle([_ev("UpsertContract", dict(mod, **_CLEANED), 4)])
+    assert _entity_winners(driver, "A") == ["co-1"]

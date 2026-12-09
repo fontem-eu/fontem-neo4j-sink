@@ -67,7 +67,7 @@ def test_the_declared_name_stays_aligned_with_the_withheld_names():
 def test_only_notices_that_state_their_winners_are_reconciled():
     stated = render_upsert_contract(_cleaned_placeholder())[0]
     legacy = render_upsert_contract(_payload(ted_notice_id="n-2", contract_key="proc:P-2"))[0]
-    assert ted_winners.stated_contract_keys([stated, legacy]) == ["proc:P-1"]
+    assert ted_winners.stated_notice_ids([stated, legacy]) == ["n-1"]
 
 
 def test_a_batch_without_stated_notices_runs_nothing():
@@ -75,3 +75,18 @@ def test_a_batch_without_stated_notices_runs_nothing():
     legacy = render_upsert_contract(_payload())[0]
     assert ted_winners.reconcile(driver, [legacy]) == 0
     driver.session.assert_not_called()
+
+
+def test_the_reconcile_starts_from_the_stated_notices_not_their_emitted_keys():
+    """A modification emitted under its own key hangs off its award's
+    contract once the chain step has run; the query reaches the contract
+    through the notice (test_ted_winners_neo4j has it against Neo4j)."""
+    driver = MagicMock()
+    session = driver.session.return_value.__enter__.return_value
+    session.run.return_value.single.return_value = {"dropped": 3}
+    mod = render_upsert_contract(_payload(ted_notice_id="m-1", contract_key="proc:M-1",
+                                          notice_kind="modification", cleaning_rules=[]))[0]
+    assert ted_winners.reconcile(driver, [mod]) == 3
+    query, params = session.run.call_args.args[0], session.run.call_args.kwargs
+    assert params == {"ids": ["m-1"]}
+    assert "(:Notice {ted_notice_id: nid})-[:NOTICE_OF]->(k:Contract)" in query
