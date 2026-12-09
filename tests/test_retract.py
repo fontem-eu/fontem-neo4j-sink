@@ -62,11 +62,11 @@ def test_the_renderers_are_registered():
 
 def test_a_node_goes_only_unlinked_and_without_a_hard_identifier():
     cypher = entity_cypher("Company|InvestmentFund", "gmr_id")
-    assert "NOT EXISTS { MATCH (n)--() }" in cypher
+    assert ("NOT EXISTS { MATCH (n)-[r]-()   WHERE NOT (type(r) = 'SAME_AS' AND "
+            "coalesce(r.reviewed, false) = false) }") in cypher
     for prop in ("lei", "vat", "cik", "registered_as"):
         assert f"n.{prop} IS NULL" in cypher
     assert "coalesce(n.source_dataset, row.ds) = row.ds" in cypher
-    assert "DETACH" not in cypher
 
 
 needs_docker = pytest.mark.skipif(not _docker_available(),
@@ -249,3 +249,26 @@ def test_the_sink_applies_edges_before_nodes():
     assert order == ["edges", "nodes"]
     assert Neo4jSink._locate(f"{ID}Company/a") == (  # pylint: disable=protected-access
         "Company|InvestmentFund", "gmr_id", "a")
+
+
+@needs_docker
+def test_an_unreviewed_same_as_goes_with_the_node_a_reviewed_one_keeps_it(sink, neo4j):
+    _, driver = neo4j
+    sink.handle([_company(LVMH, "LVMH", 1), _company(JUNK, "Natixis", 2),
+                 _company(OTHER, "NATIXIS", 3, lei="KX1WK48MPD4Y2NCUIZ63"),
+                 _owns(JUNK, LVMH, 4)])
+    with driver.session() as s:
+        s.run("MATCH (a:Company {gmr_id: $a}), (b:Company {gmr_id: $b}) "
+              "MERGE (a)-[:SAME_AS {method: 'exact_name', confidence: 0.98}]->(b)",
+              a=JUNK, b=OTHER)
+    sink.handle([_retract_edge(JUNK, LVMH, 5), _retract_node(JUNK, 6)])
+    assert _ids(driver) == [LVMH, OTHER]
+    with driver.session() as s:
+        assert s.run("MATCH ()-[r:SAME_AS]-() RETURN count(r) AS n").single()["n"] == 0
+
+    sink.handle([_company("kept", "Natixis SA", 7)])
+    with driver.session() as s:
+        s.run("MATCH (a:Company {gmr_id: 'kept'}), (b:Company {gmr_id: $b}) "
+              "MERGE (a)-[:SAME_AS {reviewed: true}]->(b)", b=OTHER)
+    sink.handle([_retract_node("kept", 8)])
+    assert "kept" in _ids(driver)

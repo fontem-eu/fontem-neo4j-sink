@@ -10,11 +10,13 @@ An edge goes only when its own ``source_dataset`` is the dataset the event
 names: another dataset's edge between the same nodes, or one with no
 ``source_dataset``, stays.
 
-A node goes only once nothing holds it: no relationship of any kind (the
-dataset retracts its own edges first, in the same batch or an earlier one),
-no hard identifier (lei, vat, cik, registered_as), and a ``source_dataset``,
-where the node has one, equal to the event's. Only Company (and
-InvestmentFund) and Person nodes can be retracted.
+A node goes only once nothing holds it: no relationship left (the dataset
+retracts its own edges first, in the same batch or an earlier one) other
+than an unreviewed SAME_AS, which goes with it (the consolidator drew it to
+a node its loader now takes back; a reviewed one is a person's decision and
+keeps the node); no hard identifier (lei, vat, cik, registered_as); and a
+``source_dataset``, where the node has one, equal to the event's. Only
+Company (and InvestmentFund) and Person nodes can be retracted.
 
 What a guard keeps is counted and logged, never an error: a node another
 dataset has since linked to is in use, and stays.
@@ -69,15 +71,18 @@ def relationship_cypher(a_match: str, a_field: str, rel_type: str,
 
 
 def entity_cypher(match: str, field: str) -> str:
-    """Delete each row's node where nothing holds it."""
+    """Delete each row's node where nothing holds it. An unreviewed SAME_AS
+    the consolidator drew to it is no hold: the equivalence goes with the
+    node (DETACH removes only those, as nothing else can be left)."""
     unset = " AND ".join(f"n.{p} IS NULL" for p in _HARD_IDS)
     return (
         "UNWIND $rows AS row "
         f"MATCH (n:{match} {{ {field}: row.k }}) "
-        "WHERE NOT EXISTS { MATCH (n)--() } "
+        "WHERE NOT EXISTS { MATCH (n)-[r]-() "
+        "  WHERE NOT (type(r) = 'SAME_AS' AND coalesce(r.reviewed, false) = false) } "
         f"  AND {unset} "
         "  AND coalesce(n.source_dataset, row.ds) = row.ds "
-        "DELETE n "
+        "DETACH DELETE n "
         "RETURN count(n) AS removed"
     )
 
