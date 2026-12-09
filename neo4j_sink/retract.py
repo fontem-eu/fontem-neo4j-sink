@@ -82,9 +82,10 @@ def entity_cypher(match: str, field: str) -> str:
     )
 
 
-def apply_relationship_retractions(driver, writes: list[CypherWrite], locate: Locate,
-                                   rel_type_of: Callable[[str], str]) -> int:
-    """Remove the edges these retractions name; returns how many went."""
+def _edge_groups(writes: list[CypherWrite], locate: Locate,
+                 rel_type_of: Callable[[str], str]) -> dict[tuple, list[dict]]:
+    """The retractions by the shape of their MATCH: both ends' label
+    expression and key property, and the relationship type."""
     groups: dict[tuple, list[dict]] = defaultdict(list)
     for w in writes:
         a_match, a_field, ak = locate(w.primary_key["src_iri"])
@@ -92,9 +93,15 @@ def apply_relationship_retractions(driver, writes: list[CypherWrite], locate: Lo
         rel_type = rel_type_of(w.primary_key["predicate"])
         groups[(a_match, a_field, rel_type, b_match, b_field)].append(
             {"ak": ak, "bk": bk, "ds": w.set_props["source_dataset"]})
+    return groups
+
+
+def apply_relationship_retractions(driver, writes: list[CypherWrite], locate: Locate,
+                                   rel_type_of: Callable[[str], str]) -> int:
+    """Remove the edges these retractions name; returns how many went."""
     removed = 0
     with driver.session() as session:
-        for shape, rows in groups.items():
+        for shape, rows in _edge_groups(writes, locate, rel_type_of).items():
             record = session.run(relationship_cypher(*shape), rows=rows).single()
             removed += record["removed"] if record else 0
     if removed < len(writes):
