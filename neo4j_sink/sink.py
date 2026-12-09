@@ -23,7 +23,8 @@ from fontem_events import EventConsumer
 from neo4j import GraphDatabase
 from neo4j import exceptions as neo4j_exceptions
 
-from . import register_edges, register_values, retire, ted_winners, text_derivations, translations
+from . import (register_edges, register_values, retire, retract, ted_winners,
+               text_derivations, translations)
 from .chain import apply_contract_chains
 from .cypher import RENDERERS, CypherWrite, label_for_graph
 from .stamps import edge_stamp
@@ -387,6 +388,7 @@ class Neo4jSink(EventConsumer):
                  if w.label not in ("_SameAs", "_NotSameAs", "_Relationship",
                                     "_ContractChain", translations.LABEL,
                                     text_derivations.LABEL, retire.LABEL,
+                                    retract.REL_LABEL, retract.ENTITY_LABEL,
                                     RETIRE_LISTING, UNLINK_LISTING)]
         rel_items = self._flush_nodes(nodes)
         register_edges.clear(self._driver, nodes)
@@ -422,6 +424,8 @@ class Neo4jSink(EventConsumer):
         # lands, as it would be one event at a time.
         if retirements:
             retire.apply_retirements(self._driver, retirements)
+        # A dataset's retractions after its upserts in the batch.
+        self._apply_retractions(writes)
         # After the batch's Listings and their LISTED_AS edges: a ticker
         # retired in the same batch it was listed in ends up inactive, as
         # it would one event at a time.
@@ -904,6 +908,26 @@ class Neo4jSink(EventConsumer):
         )
         with self._driver.session() as session:
             session.run(cypher, **src_key, tgt_key=tgt_key, props=props)
+
+    def _apply_retractions(self, writes: list[CypherWrite]) -> None:
+        """RetractRelationship then RetractMintedEntity (neo4j_sink.retract):
+        the edges first, so a node they were the last links of can go after
+        them."""
+        edges = [w for w in writes if w.label == retract.REL_LABEL]
+        if edges:
+            retract.apply_relationship_retractions(
+                self._driver, edges, self._locate, self._predicate_to_rel_type)
+        entities = [w for w in writes if w.label == retract.ENTITY_LABEL]
+        if entities:
+            retract.apply_entity_retractions(
+                self._driver, entities, self._locate,
+                lambda iri: self._iri_to_label_key(iri)[0])
+
+    @classmethod
+    def _locate(cls, iri: str) -> tuple[str, str, str]:
+        """An entity IRI as (label expression to MATCH, key property, key)."""
+        label, key = cls._iri_to_label_key(iri)
+        return cls._match_label(label), cls._key_field(label), key
 
     @staticmethod
     def _iri_to_label_key(iri: str) -> tuple[str, str]:
