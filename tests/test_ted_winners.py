@@ -67,7 +67,7 @@ def test_the_declared_name_stays_aligned_with_the_withheld_names():
 def test_only_notices_that_state_their_winners_are_reconciled():
     stated = render_upsert_contract(_cleaned_placeholder())[0]
     legacy = render_upsert_contract(_payload(ted_notice_id="n-2", contract_key="proc:P-2"))[0]
-    assert ted_winners.stated_contract_keys([stated, legacy]) == ["proc:P-1"]
+    assert ted_winners.stated_notice_ids([stated, legacy]) == ["n-1"]
 
 
 def test_a_batch_without_stated_notices_runs_nothing():
