@@ -44,6 +44,7 @@ from neo4j_sink.conflicts import (
 from neo4j_sink import translations as title_translations
 from neo4j_sink.exchange_rate import render_upsert_exchange_rate
 from neo4j_sink.retire import render_retire_contract_notice
+from neo4j_sink.retract import render_retract_minted_entity, render_retract_relationship
 from neo4j_sink.venue import render_map_venue_codes, render_upsert_venue
 from neo4j_sink.writes import CypherWrite
 from neo4j_sink.value_clears import (
@@ -915,6 +916,8 @@ RENDERERS: dict[str, Callable[[dict], CypherWrite] | None] = {
     "SummarizeDisclosureText": text_derivations.render_summarize_disclosure_text,
     "UpsertContract": render_upsert_contract,
     "RetireContractNotice": render_retire_contract_notice,
+    "RetractRelationship": render_retract_relationship,
+    "RetractMintedEntity": render_retract_minted_entity,
     "UpsertFrameworkAgreement": render_upsert_framework_agreement,
     "UpsertTaxonomyCode": render_upsert_taxonomy_code,
     "UpsertRelationship": render_upsert_relationship,
