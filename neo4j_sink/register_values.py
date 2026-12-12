@@ -16,6 +16,12 @@ A sum because one TED award can cover several register contracts (one
 per lot, or one per winner of a framework). Absent when no covering
 contract states a price, so readers fall back to TED's own value.
 
+France's DECP stands in only where TED has no value it trusts. It carries
+no procedure id, so the lots of one award are not always all linked, and
+the sum over the linked ones would understate the award; BASE names the
+procedure and covers it whole. A register price marked low-confidence is
+never carried over.
+
 Both are restated whenever a COVERED_BY is written (stamps.py) and after
 every batch that re-publishes a covering register contract (its price
 may have changed), so the figures follow the register without a reload.
@@ -43,6 +49,9 @@ logger = logging.getLogger(__name__)
 RESTATE = (
     "CALL (t) { "
     "  OPTIONAL MATCH (t)<-[:COVERED_BY]-(s:Contract) "
+    "  WHERE NOT coalesce(s.value_low_confidence, false) "
+    "    AND (coalesce(s.source, '') <> 'decp-fr' OR t.value_eur IS NULL "
+    "         OR coalesce(t.value_low_confidence, false)) "
     "  WITH s.value_eur AS v, coalesce(s.current_value, s.value_eur) AS c "
     "  RETURN CASE WHEN count(v) > 0 THEN sum(v) END AS signed, "
     "         CASE WHEN count(c) > 0 THEN sum(c) END AS latest "
