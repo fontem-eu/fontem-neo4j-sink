@@ -44,6 +44,7 @@ from neo4j_sink.conflicts import (
 from neo4j_sink import translations as title_translations
 from neo4j_sink.exchange_rate import render_upsert_exchange_rate
 from neo4j_sink.retire import render_retire_contract_notice
+from neo4j_sink.retire_register import render_retire_register_contract
 from neo4j_sink.retract import render_retract_minted_entity, render_retract_relationship
 from neo4j_sink.venue import render_map_venue_codes, render_upsert_venue
 from neo4j_sink.writes import CypherWrite
@@ -69,6 +70,8 @@ def render_upsert_company(p: dict) -> CypherWrite:
                 "entity_creation_date", "address", "city", "region",
                 "hq_address", "hq_city", "hq_region", "hq_country",
                 "hq_postal_code", "aliases", "nuts",
+                # What a national register adds (France's DECP, from INSEE).
+                "activity_code", "size_category",
             ) if p.get(k) is not None
         },
     )
@@ -380,8 +383,8 @@ _NOTICE_ONLY_FIELDS = frozenset({
     "notice_language", "eforms_sdk", "value_raw", "tenders_received_raw",
 })
 
-# A contract from a national register (UpsertContract.source, e.g.
-# "base-pt": Portugal's BASE) carries these besides the notice fields.
+# A contract from a national register (UpsertContract.source: "base-pt",
+# Portugal's BASE, or "decp-fr", France's DECP) carries these besides the notice fields.
 _REGISTER_FIELDS: tuple[str, ...] = (
     "source", "source_id", "source_procedure_id", "signed_date",
     "decision_date", "contract_type", "procedure_type_raw",
@@ -395,6 +398,14 @@ _REGISTER_FIELDS: tuple[str, ...] = (
     "documents_url", "notice_url", "notice_publication_date", "submission_days",
     "lot_title", "modification_count", "modification_dates", "modification_values",
     "modification_grounds", "modified_execution_days",
+    # France's DECP (0.36.0): the ids and feeds of one contract, its price
+    # form, techniques and clauses.
+    "source_ids", "source_feeds", "price_form", "price_types",
+    "purchasing_techniques", "execution_terms", "general_terms",
+    "social_considerations", "environmental_considerations",
+    "is_innovative", "has_advance", "advance_rate",
+    "subcontracting_declared", "group_type",
+    "eu_origin_share", "national_origin_share",
 )
 
 
@@ -916,6 +927,7 @@ RENDERERS: dict[str, Callable[[dict], CypherWrite] | None] = {
     "SummarizeDisclosureText": text_derivations.render_summarize_disclosure_text,
     "UpsertContract": render_upsert_contract,
     "RetireContractNotice": render_retire_contract_notice,
+    "RetireRegisterContract": render_retire_register_contract,
     "RetractRelationship": render_retract_relationship,
     "RetractMintedEntity": render_retract_minted_entity,
     "UpsertFrameworkAgreement": render_upsert_framework_agreement,

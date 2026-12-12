@@ -23,8 +23,8 @@ from fontem_events import EventConsumer
 from neo4j import GraphDatabase
 from neo4j import exceptions as neo4j_exceptions
 
-from . import (register_edges, register_values, retire, retract, ted_winners,
-               text_derivations, translations)
+from . import (register_edges, register_values, retire, retire_register, retract,
+               ted_winners, text_derivations, translations)
 from .chain import apply_contract_chains
 from .cypher import RENDERERS, CypherWrite, label_for_graph
 from .stamps import edge_stamp
@@ -388,6 +388,7 @@ class Neo4jSink(EventConsumer):
                  if w.label not in ("_SameAs", "_NotSameAs", "_Relationship",
                                     "_ContractChain", translations.LABEL,
                                     text_derivations.LABEL, retire.LABEL,
+                                    retire_register.LABEL,
                                     retract.REL_LABEL, retract.ENTITY_LABEL,
                                     RETIRE_LISTING, UNLINK_LISTING)]
         rel_items = self._flush_nodes(nodes)
@@ -424,6 +425,7 @@ class Neo4jSink(EventConsumer):
         # lands, as it would be one event at a time.
         if retirements:
             retire.apply_retirements(self._driver, retirements)
+        retire_register.apply_retirements(self._driver, writes)
         # A dataset's retractions after its upserts in the batch.
         self._apply_retractions(writes)
         # After the batch's Listings and their LISTED_AS edges: a ticker

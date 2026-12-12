@@ -88,7 +88,8 @@ def value_withheld(clears: "list[str] | None") -> bool:
 
 # A register record's value marks. The record is restated whole, so a mark
 # it no longer carries is gone (a price corrected from 0, say).
-_REGISTER_VALUE_MARKS: tuple[str, ...] = ("value_quality_flag", *_QUARANTINE_MARKER)
+_REGISTER_VALUE_MARKS: tuple[str, ...] = (
+    "value_quality_flag", "value_low_confidence", *_QUARANTINE_MARKER)
 
 
 def register_value_clears(p: dict) -> list[str]:
