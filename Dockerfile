@@ -1,5 +1,5 @@
 # ── build: venv + void42 CA + local package/vendored wheels ───────────────────
-FROM cgr.void42.internal/chainguard/python:latest-dev@sha256:3930eb9314f1eeeeafccf2e0f1c00e18e8468f49ae2a5a597e614e85d3b8d0e4 AS build
+FROM cgr.void42.internal/chainguard/python:latest-dev@sha256:31e048dfefad236c903030b3027879d53e8ebd8eea07fd0cf8dd259c680cf8bc AS build
 USER root
 ENV PIP_INDEX_URL=https://nexus.void42.internal/repository/pypi-proxy/simple/ \
     PIP_TRUSTED_HOST=nexus.void42.internal
