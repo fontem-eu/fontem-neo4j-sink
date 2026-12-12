@@ -86,6 +86,10 @@ def value_withheld(clears: "list[str] | None") -> bool:
     return bool(clears) and "value_eur" in clears
 
 
+# The bidder count and the flag read from it. A count the loader comes to
+# see as filler (EDF's 99) is gone from the record, and must leave the graph.
+_REGISTER_TENDERS: tuple[str, ...] = ("tenders_received", "is_single_bidder")
+
 # A register record's value marks. The record is restated whole, so a mark
 # it no longer carries is gone (a price corrected from 0, say).
 _REGISTER_VALUE_MARKS: tuple[str, ...] = (
@@ -97,9 +101,11 @@ def register_value_clears(p: dict) -> list[str]:
     withholds a negative or zero price, and the award value of a contract
     the register names no winner for) goes with every figure derived from
     it -- current_value and award_value too, which trusted_value_sum and
-    the covered contract's register price read -- and any value mark the
-    record no longer carries goes as well."""
+    the covered contract's register price read -- and any value mark or
+    bidder count the record no longer carries goes as well."""
     clear = list(value_clears(p) or [])
     if value_withheld(clear):
         clear += ["current_value", "award_value"]
+    if p.get("tenders_received") is None:
+        clear += _REGISTER_TENDERS
     return clear + [k for k in _REGISTER_VALUE_MARKS if p.get(k) is None and k not in clear]
