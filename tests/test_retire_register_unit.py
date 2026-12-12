@@ -83,6 +83,13 @@ def test_decp_fields_reach_the_contract_and_the_company():
     assert c.set_props == {"activity_code": "43.99C", "size_category": "PME"}
 
 
+def test_a_registers_capital_and_strike_off_reach_the_company():
+    """What INPI's register says of a company itself."""
+    stated = {"share_capital": 150179.0, "share_capital_currency": "EUR",
+              "struck_off_date": "2024-05-31"}
+    assert RENDERERS["UpsertCompany"]({"gmr_id": "g", **stated}).set_props == stated
+
+
 def test_a_bidder_count_the_register_no_longer_has_is_cleared():
     """EDF's feed states 99 tenders on every contract; the loader drops it."""
     gone = {"tenders_received", "is_single_bidder"}

@@ -70,8 +70,9 @@ def render_upsert_company(p: dict) -> CypherWrite:
                 "entity_creation_date", "address", "city", "region",
                 "hq_address", "hq_city", "hq_region", "hq_country",
                 "hq_postal_code", "aliases", "nuts",
-                # What a national register adds (France's DECP, from INSEE).
-                "activity_code", "size_category",
+                # What a national register adds (France's DECP and INPI's).
+                "activity_code", "size_category", "share_capital",
+                "share_capital_currency", "struck_off_date",
             ) if p.get(k) is not None
         },
     )
