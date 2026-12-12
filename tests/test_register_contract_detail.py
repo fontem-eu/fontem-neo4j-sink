@@ -79,7 +79,7 @@ def test_no_named_winner_withholds_the_award_value():
 def test_a_healthy_republication_drops_the_marks_it_no_longer_carries():
     write = render_upsert_contract(_base())
     assert sorted(write.clear_props) == [
-        "is_single_bidder", "tenders_received",
+        "is_single_bidder", "tenders_received", "value_low_confidence",
         "value_quality_flag", "value_quarantine_reason", "value_quarantined"]
     assert write.set_props["current_value"] == 100.0
     assert write.always_props["award_value"] == 100.0

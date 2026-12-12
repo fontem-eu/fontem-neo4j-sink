@@ -85,8 +85,9 @@ def test_decp_fields_reach_the_contract_and_the_company():
 
 def test_a_bidder_count_the_register_no_longer_has_is_cleared():
     """EDF's feed states 99 tenders on every contract; the loader drops it."""
-    assert {"tenders_received", "is_single_bidder"} <= set(register_value_clears({"value_eur": 10.0}))
-    assert "tenders_received" not in register_value_clears({"value_eur": 10.0, "tenders_received": 4})
+    gone = {"tenders_received", "is_single_bidder"}
+    assert gone <= set(register_value_clears({"value_eur": 10.0}))
+    assert not gone & set(register_value_clears({"value_eur": 10.0, "tenders_received": 4}))
 
 
 def test_a_doubt_the_register_no_longer_has_is_cleared():
