@@ -405,6 +405,8 @@ class Neo4jSink(EventConsumer):
         dropped = ted_winners.reconcile(self._driver, nodes)
         if dropped:
             logger.info("dropped %d AWARDED_TO edges no notice names", dropped)
+        # TED's own value is settled: does the register's still stand in?
+        register_values.restate_for_notices(self._driver, nodes)
         # After the entities and their roll-up: a translation applies only
         # to the title the entity shows once this batch has landed.
         if titles:
