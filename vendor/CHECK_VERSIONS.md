@@ -47,3 +47,11 @@ wheel + both pins to 0.4.0 in lockstep. The sink code reads payloads
 dict-directly and never calls validate()/load_schema(), so the bump is
 a CI/build-consistency change, not a functional dependency — but the
 exact pin must always track schemas@main to keep CI resolvable.
+
+## History note (fontem-event-schemas 0.5.0 -> 0.37.1)
+
+The sink takes two things from the package: `EventEnvelope`, unchanged,
+and `contract_red_flags`, which changed in 0.37.1 (an "other procedure"
+no longer means "no call for bids"). A change to that function reaches the
+graph only with a new wheel here; CI installs these wheels, not
+schemas@main.
