@@ -486,6 +486,9 @@ class Neo4jSink(EventConsumer):
                 session.run(self._IFUND_MERGE_CYPHER, rows=rows)
             return
         if label == "Company":
+            # Its statements only SET n += row.props, where a null removes.
+            for row in rows if clear_props else ():
+                row["props"] = {**row["props"], **dict.fromkeys(clear_props)}
             self._merge_company_rows(rows, extra_labels)
             return
         if guard_prop:
