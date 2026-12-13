@@ -525,14 +525,14 @@ def test_renderer_registry_covers_all_event_types():
         "UpsertAuthority", "TranslateAuthorityName", "UpsertContract",
         "RetireContractNotice", "RetireRegisterContract",
         "RetractRelationship", "RetractMintedEntity",
-        "UnlinkListing", "UpsertVenue",
-        "MapVenueCodes",
+        "UnlinkListing", "UpsertVenue", "MapVenueCodes",
         "TranslateContractTitle", "TranslateDisclosureTitle",
         "SummarizePetitionObjectives", "TranslateDisclosureText", "SummarizeDisclosureText",
-        "UpsertFrameworkAgreement",
-        "UpsertTaxonomyCode", "UpsertRelationship",
+        "UpsertFrameworkAgreement", "UpsertTaxonomyCode", "UpsertRelationship",
         "UpsertDisclosure", "UpsertExchangeRate", "UpsertTradeFlow", "UpsertTradeTotal",
         "UpsertArmedConflict", "UpsertTerritorialChange",
+        "UpsertPolitician", "UpsertLegislativeProcedure", "UpsertDebate", "UpsertSpeech",
+        "UpsertParliamentVote",
         "AssertSameAs", "RetractSameAs",
     }
     assert set(RENDERERS) == expected
