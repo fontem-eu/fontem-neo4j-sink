@@ -22,9 +22,12 @@ the sum over the linked ones would understate the award; BASE names the
 procedure and covers it whole. A register price marked low-confidence is
 never carried over.
 
-Both are restated whenever a COVERED_BY is written (stamps.py) and after
+Both are restated whenever a COVERED_BY is written (stamps.py), after
 every batch that re-publishes a covering register contract (its price
-may have changed), so the figures follow the register without a reload.
+may have changed), and after every batch that holds a notice of the TED
+contract: once TED has a value it trusts, DECP's no longer stands in, and
+when it loses it DECP's does (143 awards re-read on 2026-12-12 and 13 kept
+the price they should have dropped).
 
 Backfill, for COVERED_BY edges written before the stamp existed. Run it
 where the sink runs (NEO4J_URI, NEO4J_USER, NEO4J_PASSWORD):
@@ -65,6 +68,15 @@ _COVERED_BY_BATCH = (
     "WITH DISTINCT t " + RESTATE
 )
 
+# The contract a notice hangs off once the batch has landed (the chain step
+# may have moved it), as in ted_winners.
+_NOTICES_BATCH = (
+    "UNWIND $ids AS id "
+    "MATCH (:Notice {ted_notice_id: id})-[:NOTICE_OF]->(t:Contract) "
+    "WHERE EXISTS { (t)<-[:COVERED_BY]-(:Contract) } "
+    "WITH DISTINCT t " + RESTATE
+)
+
 # Paged from the edges (the relationship-type index), not a scan of every
 # contract.
 _PAGE = (
@@ -89,6 +101,18 @@ def restate_after_batch(driver, writes) -> int:
         with driver.session() as session:
             session.run(_COVERED_BY_BATCH, keys=keys)
     return len(keys)
+
+
+def restate_for_notices(driver, writes) -> int:
+    """After a batch's chains are applied: restate the figures on every
+    covered contract one of its notices belongs to. Returns how many notices
+    the batch held (0: nothing was run)."""
+    ids = sorted({w.primary_key["ted_notice_id"] for w in writes
+                  if w.label == "Notice" and w.primary_key.get("ted_notice_id")})
+    if ids:
+        with driver.session() as session:
+            session.run(_NOTICES_BATCH, ids=ids)
+    return len(ids)
 
 
 def backfill(driver, *, apply: bool, batch: int = 500, pause_s: float = 0.2) -> int:

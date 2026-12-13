@@ -47,6 +47,17 @@ def test_the_sink_restates_after_writing_a_register_batch():
     assert clear < restate
 
 
+def test_a_batch_with_notices_restates_their_contracts_after_the_chains():
+    driver = MagicMock()
+    notice = CypherWrite(label="Notice", primary_key={"ted_notice_id": "1-2024"}, set_props={})
+    assert register_values.restate_for_notices(driver, [notice, _register("base-pt:1")]) == 1
+    call = driver.session.return_value.__enter__.return_value.run.call_args
+    assert call.kwargs["ids"] == ["1-2024"] and "COVERED_BY" in call.args[0]
+    driver.reset_mock()
+    assert register_values.restate_for_notices(driver, [_register("base-pt:1")]) == 0
+    driver.session.assert_not_called()
+
+
 # --- against a real Neo4j (needs Docker, like test_contract_chain_replay) ---
 needs_docker = pytest.mark.skipif(not _docker_available(), reason="needs a reachable Docker daemon")
 
@@ -108,6 +119,24 @@ def test_a_republished_price_reaches_the_covered_contract(sink, neo4j):
     sink.handle([_contract("base-pt:1", 1, value_eur=100.0), _covers("base-pt:1", "ted-1", 2)])
     sink.handle([_contract("base-pt:1", 3, value_eur=100.0, current_value=130.0)])
     assert _figures(driver, "ted-1")[:2] == (100.0, 130.0)
+
+
+@needs_docker
+def test_decps_price_goes_when_ted_comes_to_have_one_and_returns(sink, neo4j):
+    """The award was first read without a value; its notice is read again."""
+    _, driver = neo4j
+
+    def notice(seq, **value):
+        return _ev("UpsertContract", {"ted_notice_id": "1-2024", "contract_key": "ted-1",
+                                      "title": "x", "authority_id": "a-1", "country": "FRA",
+                                      "publication_date": "2024-01-02", **value}, seq)
+
+    sink.handle([notice(1, value_quality_flag="no_awarded_value"),
+                 _contract("decp-fr:1", 2, source="decp-fr", value_eur=100.0),
+                 _covers("decp-fr:1", "ted-1", 3)])
+    assert _figures(driver, "ted-1") == (100.0, 100.0, None)
+    sink.handle([notice(4, value_eur=90.0, award_value=90.0, value_currency="EUR")])
+    assert _figures(driver, "ted-1") == (None, None, 90.0)
 
 
 @needs_docker
