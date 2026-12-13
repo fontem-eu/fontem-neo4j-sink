@@ -90,6 +90,13 @@ def test_a_registers_capital_and_strike_off_reach_the_company():
     assert RENDERERS["UpsertCompany"]({"gmr_id": "g", **stated}).set_props == stated
 
 
+def test_a_fact_the_register_withdraws_leaves_the_company():
+    """An explicit null clears; a company sent without the key keeps it."""
+    write = RENDERERS["UpsertCompany"]({"gmr_id": "g", "name": "Alpha", "struck_off_date": None})
+    assert write.clear_props == ["struck_off_date"] and write.set_props == {"name": "Alpha"}
+    assert RENDERERS["UpsertCompany"]({"gmr_id": "g", "name": "Alpha"}).clear_props is None
+
+
 def test_a_bidder_count_the_register_no_longer_has_is_cleared():
     """EDF's feed states 99 tenders on every contract; the loader drops it."""
     gone = {"tenders_received", "is_single_bidder"}

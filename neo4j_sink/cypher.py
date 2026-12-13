@@ -55,6 +55,12 @@ from neo4j_sink.value_clears import (
 )
 
 
+# What only a business register states of a company. Its loader sends an
+# explicit null when the register stops stating it: a strike-off that turns
+# out to be none, a capital withdrawn. An absent key says nothing.
+_REGISTER_FACTS = ("share_capital", "share_capital_currency", "struck_off_date")
+
+
 def render_upsert_company(p: dict) -> CypherWrite:
     return CypherWrite(
         label="Company",
@@ -75,6 +81,7 @@ def render_upsert_company(p: dict) -> CypherWrite:
                 "share_capital_currency", "struck_off_date",
             ) if p.get(k) is not None
         },
+        clear_props=[k for k in _REGISTER_FACTS if k in p and p[k] is None] or None,
     )
 
 
