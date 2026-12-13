@@ -30,6 +30,16 @@ def test_a_strike_off_is_withdrawn_and_the_rest_stays(neo4j, sink):
     assert _held(driver, "w-1") == {"name": "Alpha", "struck": None, "capital": 10.0}
 
 
+def test_a_filler_creation_date_is_withdrawn(neo4j, sink):
+    _, driver = neo4j
+    sink.handle([_company("w-4", 1, entity_creation_date="1900-01-01T00:00:00Z", city="Lyon")])
+    sink.handle([_ev("UpsertCompany", {"gmr_id": "w-4", "entity_creation_date": None}, 2)])
+    with driver.session() as s:
+        row = s.run("MATCH (c:Company {gmr_id: 'w-4'}) RETURN c.entity_creation_date AS d, "
+                    "c.city AS city, c.name AS name").single().data()
+    assert row == {"d": None, "city": "Lyon", "name": "Alpha"}
+
+
 def test_the_last_word_in_a_batch_counts(neo4j, sink):
     _, driver = neo4j
     sink.handle([_company("w-2", 1, share_capital=10.0), _company("w-2", 2, share_capital=None)])
