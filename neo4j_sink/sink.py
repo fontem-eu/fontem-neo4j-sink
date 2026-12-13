@@ -29,6 +29,7 @@ from .chain import apply_contract_chains
 from .cypher import RENDERERS, CypherWrite, label_for_graph
 from .stamps import edge_stamp
 from .writes import collapse_node_writes, settled, storable
+from .parliament import PARLIAMENT_KEYS
 from .listing import (RETIRE_LISTING, UNLINK_LISTING, apply_unlinks, retire_listings,
                       unlinks_still_standing)
 
@@ -227,7 +228,9 @@ class Neo4jSink(EventConsumer):
     # A Listing's key is (ticker, venue) and an IRI carries only the
     # ticker: a stub minted from one would be a venue-less node no event
     # keys (fontem-neo4j-sink#281).
-    _STUB_UNSAFE_LABELS = frozenset({"ExchangeRate", "Listing"})
+    # A LegalAct is written by fontem-api's CELLAR materializer, not by an
+    # event, so nothing here would ever turn its stub into a real act.
+    _STUB_UNSAFE_LABELS = frozenset({"ExchangeRate", "Listing", "LegalAct"})
 
     @classmethod
     def _stub_fragment(cls, var: str, label: str, field: str,
@@ -979,6 +982,7 @@ class Neo4jSink(EventConsumer):
         # the COW territorial change number.
         "ArmedConflict": "conflict_id",
         "TerritorialChange": "change_id",
+        **PARLIAMENT_KEYS,
         "Venue": "mic",  # UpsertVenue (venue.py), the ISO 10383 MIC
         # The source catalogue (catalogue.py): a :DataSource by its slug,
         # a :SourceCategory by its id. Unique-constrained by

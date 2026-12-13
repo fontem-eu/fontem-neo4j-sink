@@ -41,6 +41,7 @@ from neo4j_sink.listing import RETIRE_LISTING, listing_venue, render_unlink_list
 from neo4j_sink.trade import render_upsert_trade_flow, render_upsert_trade_total
 from neo4j_sink.conflicts import (
     render_upsert_armed_conflict, render_upsert_territorial_change)
+from neo4j_sink.parliament import PARLIAMENT_RENDERERS
 from neo4j_sink import translations as title_translations
 from neo4j_sink.exchange_rate import render_upsert_exchange_rate
 from neo4j_sink.retire import render_retire_contract_notice
@@ -950,6 +951,7 @@ RENDERERS: dict[str, Callable[[dict], CypherWrite] | None] = {
     "UpsertTerritorialChange": render_upsert_territorial_change,
     "AssertSameAs": render_assert_same_as,
     "RetractSameAs": render_retract_same_as,
+    **PARLIAMENT_RENDERERS,
 }
 
 
