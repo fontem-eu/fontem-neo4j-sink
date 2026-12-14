@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import logging
 
+from . import publication_number
 from .plausibility import DOUBTFUL, OK, REJECT, assess_link
 from .writes import CypherWrite
 
@@ -22,7 +23,8 @@ _STATUS_ON_NOTICE = {OK: None, DOUBTFUL: "doubtful", REJECT: "rejected"}
 
 # 1. Link. The notice's back-link resolves to the previous notice by
 #    notice id or by publication number (two indexed seeks, not an
-#    OR-disjunction). The back-link is read off the :Notice node, not
+#    OR-disjunction), with or without its leading zeros
+#    (publication_number.py). The back-link is read off the :Notice node, not
 #    the event: the node holds the newest version (the write is guarded
 #    by notice_version), so a rescan re-emitting an older version cannot
 #    bring back a back-link the buyer later corrected. Then the reverse
@@ -47,7 +49,8 @@ _STATUS_ON_NOTICE = {OK: None, DOUBTFUL: "doubtful", REJECT: "rejected"}
 def _facts(var: str) -> str:
     return (
         f"{var} {{ nid: {var}.ted_notice_id, .procedure_id, "
-        f".legacy_procedure_id, .title, .country, "
+        f".legacy_procedure_id, .title, .country, .ted_publication_number, "
+        f".modifies_publication_number, .modifies_notice_id, "
         f"winner_names: coalesce({var}.winner_names, []), "
         f"buyer_ids: CASE WHEN {var}.buyer_id IS NOT NULL THEN [{var}.buyer_id] "
         f"ELSE [({var})-[:NOTICE_OF]->(:Contract)<-[:AWARDED]-(a:Authority) "
@@ -62,13 +65,15 @@ CHAIN_CANDIDATES_CYPHER = (
     "UNWIND $rows AS row "
     "MATCH (n:Notice { ted_notice_id: row.nid }) "
     "OPTIONAL MATCH (p1:Notice { ted_notice_id: n.modifies_notice_id }) "
-    "OPTIONAL MATCH (p2:Notice { ted_publication_number: "
-    "n.modifies_publication_number }) "
+    "OPTIONAL MATCH (p2:Notice) WHERE p2.ted_publication_number IN "
+    f"{publication_number.forms('n.modifies_publication_number')} "
+    "WITH n, p1, p2 ORDER BY p2.ted_notice_id "
+    "WITH n, p1, head(collect(p2)) AS p2 "
     "WITH n, coalesce(p1, p2) AS p "
     "OPTIONAL MATCH (s1:Notice { modifies_notice_id: n.ted_notice_id }) "
     "WITH n, p, collect(s1) AS by_id "
-    "OPTIONAL MATCH (s2:Notice { modifies_publication_number: "
-    "n.ted_publication_number }) "
+    "OPTIONAL MATCH (s2:Notice) WHERE s2.modifies_publication_number IN "
+    f"{publication_number.forms('n.ted_publication_number')} "
     "WITH n, p, by_id, collect(s2) AS by_pub "
     "WITH n, p, by_id + by_pub AS succ "
     f"RETURN {_facts('n')} AS notice, "
@@ -197,7 +202,8 @@ CHAIN_ROLLUP_CYPHER = (
     "ELSE apoc.coll.min(homes) END "
     "WITH e, x, EXISTS { (y:Notice)-[:MODIFIES]->(x) "
     "WHERE (y)-[:NOTICE_OF]->(e) AND (y.modifies_notice_id = x.ted_notice_id "
-    "OR y.modifies_publication_number = x.ted_publication_number) } AS superseded "
+    f"OR {publication_number.plain('y.modifies_publication_number')} = "
+    f"{publication_number.plain('x.ted_publication_number')}) }} AS superseded "
     "WITH e, x ORDER BY superseded, coalesce(x.publication_date, '') DESC, "
     "x.ted_notice_id DESC "
     "WITH e, collect(x) AS ordered "

@@ -37,6 +37,14 @@ inspected, a wrong number. So:
               side to judge (a stub, a notice from before the parties
               were stamped).
 
+A number that names its notice only once leading zeros are added or
+dropped ("47807-2023" for 047807-2023) has to show something in common,
+or it is REJECTed whatever the country. Of the 7,212 such back-links that
+found a notice in prod (2026-12-14) 5,477 did; 1,561 named a notice in
+another country and 174 one in the same country with nothing in common,
+all of those read wrong: Czech buyers write their national register's
+number there, and any short number is some TED notice's too.
+
 Precision first: a rejected real link splits one contract in two and
 under-reports its value, which is the very failure the chain exists to
 prevent.
@@ -114,16 +122,31 @@ def _signals(notice: dict, target: dict) -> tuple[str, ...]:
     return tuple(found)
 
 
+def _named_by_zeros_only(notice: dict, target: dict) -> bool:
+    """The back-link is the target's number but for leading zeros, and
+    nothing else names the target."""
+    said, number = notice.get("modifies_publication_number"), target.get("ted_publication_number")
+    by_id = notice.get("modifies_notice_id")
+    return bool(said and number and said != number and said.lstrip("0") == number.lstrip("0")
+                and not (by_id and by_id == target.get("nid")))
+
+
 def assess_link(notice: dict, target: dict) -> Verdict:
     """Judge ``notice`` -[:MODIFIES]-> ``target``.
 
     Both sides are plain dicts with any of: ``procedure_id``,
     ``legacy_procedure_id``, ``buyer_ids``, ``winner_ids``,
-    ``winner_names``, ``title``, ``country``. Missing or empty means
-    unknown, never "different"."""
+    ``winner_names``, ``title``, ``country``, and what names the target
+    (``modifies_publication_number``, ``modifies_notice_id``; its
+    ``ted_publication_number``, ``nid``). Missing or empty means unknown,
+    never "different"."""
     signals = _signals(notice, target)
     if signals:
         return Verdict(OK, signals)
+    if _named_by_zeros_only(notice, target):
+        return Verdict(REJECT, reason=(
+            "the number matches only without its leading zeros, and no buyer, "
+            "contractor, procedure or title in common"))
     judgeable = any(
         notice.get(k) and target.get(k)
         for k in ("buyer_ids", "winner_ids", "winner_names", "title")

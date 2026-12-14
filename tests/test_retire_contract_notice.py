@@ -142,3 +142,36 @@ def test_a_bare_contract_without_its_notice_goes_too(sink, neo4j):
     after = _graph(driver)
     assert after["contracts"] == [PUB]
     assert after["awarded"] == 1 and after["awarded_to"] == 1
+
+
+@needs_docker
+def test_a_contract_is_put_together_again_from_the_notice_it_keeps(sink, neo4j):
+    """The unpadded copy of a modification was the contract's current notice
+    and never stated its suppliers; the padded one names the new supplier."""
+    _, driver = neo4j
+    mod = {"contract_key": PUB, "notice_kind": "modification", "notice_type": "can-modif",
+           "modifies_publication_number": PUB, "publication_date": "2023-02-17",
+           "authority_id": "auth-1", "company_gmr_id": "co-2"}
+    sink.handle([
+        _ev("UpsertContract", _award(
+            PUB, PUB, ted_publication_number=PUB, cleaning_rules=[],
+            company_gmr_id="co-2"), 1),
+        _ev("UpsertContract", {**mod, "ted_notice_id": "92074-2023", "value_eur": 5.0,
+                               "company_gmr_id": "co-1"}, 2),
+        _ev("UpsertContract", {**mod, "ted_notice_id": "092074-2023", "value_eur": 7.0,
+                               "cleaning_rules": []}, 3)])
+    seen = ("MATCH (c:Contract {contract_key: $key}) RETURN c.ted_notice_id AS current, "
+            "c.current_value AS value, c.notice_count AS notices, c.history_notice_ids AS history, "
+            "[(c)-[:AWARDED_TO]->(w) | w.gmr_id] AS winners")
+    with driver.session() as s:
+        before = s.run(seen, key=PUB).single().data()
+    assert before["current"] == "92074-2023" and sorted(before["winners"]) == ["co-1", "co-2"]
+
+    retire = _retire("92074-2023", "092074-2023", 4)
+    sink.handle([retire])
+    sink.handle([retire])  # again: nothing more to do
+
+    with driver.session() as s:
+        after = s.run(seen, key=PUB).single().data()
+    assert after == {"current": "092074-2023", "value": 7.0, "notices": 2,
+                     "history": [PUB, "092074-2023"], "winners": ["co-2"]}

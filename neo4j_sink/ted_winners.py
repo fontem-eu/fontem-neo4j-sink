@@ -74,7 +74,11 @@ def stated_notice_ids(writes) -> list[str]:
 def reconcile(driver, writes) -> int:
     """Drop the AWARDED_TO and BID_ON edges no notice of their contract
     names any more; returns how many were dropped."""
-    ids = stated_notice_ids(writes)
+    return drop_unnamed(driver, stated_notice_ids(writes))
+
+
+def drop_unnamed(driver, ids: list[str]) -> int:
+    """The same for the contracts these notices hang off."""
     if not ids:
         return 0
     with driver.session() as session:

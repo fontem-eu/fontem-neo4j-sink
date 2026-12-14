@@ -655,8 +655,8 @@ def test_chain_cypher_resolves_back_links_by_indexed_seeks_not_or():
     link = chain_mod.CHAIN_CANDIDATES_CYPHER
     assert ("OPTIONAL MATCH (p1:Notice { ted_notice_id: n.modifies_notice_id })"
             in link)
-    assert ("OPTIONAL MATCH (p2:Notice { ted_publication_number: "
-            "n.modifies_publication_number })" in link)
+    assert ("OPTIONAL MATCH (p2:Notice) WHERE p2.ted_publication_number IN "
+            "[ltrim(n.modifies_publication_number, '0')" in link)
     assert " OR " not in link
     # resolving a back-link writes nothing: only judged links are merged
     assert "MERGE" not in link and "SET" not in link
@@ -686,7 +686,8 @@ def test_rollup_orders_by_the_chain_before_the_calendar():
     rollup = chain_mod.CHAIN_ROLLUP_CYPHER
     assert ("EXISTS { (y:Notice)-[:MODIFIES]->(x) WHERE (y)-[:NOTICE_OF]->(e) "
             "AND (y.modifies_notice_id = x.ted_notice_id "
-            "OR y.modifies_publication_number = x.ted_publication_number) } "
+            "OR ltrim(y.modifies_publication_number, '0') = "
+            "ltrim(x.ted_publication_number, '0')) } "
             "AS superseded" in rollup)
     assert ("ORDER BY superseded, coalesce(x.publication_date, '') DESC, "
             "x.ted_notice_id DESC" in rollup)

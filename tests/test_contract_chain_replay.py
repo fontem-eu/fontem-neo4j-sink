@@ -267,6 +267,41 @@ def test_modification_of_a_legacy_award_adopts_its_entity(sink, neo4j):
                       current_value=235.0)
 
 
+LEGACY_AWARD = _award(ted_notice_id="047807-2023", ted_publication_number="047807-2023",
+                      contract_key="047807-2023", procedure_id=None, notice_version=None,
+                      publication_date="2023-01-20")
+UNPADDED_MOD = _mod("M9", ted_publication_number="91002-2024", contract_key="P9",
+                    procedure_id="P9", modifies_publication_number="47807-2023",
+                    publication_date="2024-02-14", value_eur=1500.0)
+
+
+@pytest.mark.parametrize("order", [(LEGACY_AWARD, UNPADDED_MOD), (UNPADDED_MOD, LEGACY_AWARD)])
+def test_a_back_link_without_the_leading_zeros_finds_its_award(sink, neo4j, order):
+    """7,079 modifications in prod stood apart from the award they name
+    (2026-12-14): "47807-2023" is the notice stored as "047807-2023"."""
+    _, driver = neo4j
+    sink.handle(_events(*order))
+    state = _state(driver)
+    _assert_one_chain(state, "047807-2023", "M9", 1500.0)
+    assert state["modifies"] == [("M9", "047807-2023")]
+
+
+def test_a_padded_back_link_finds_an_unpadded_notice_and_supersedes_it(sink, neo4j):
+    """The same day: the back-link alone says which is the later one."""
+    _, driver = neo4j
+    award = _award(ted_notice_id="Z", ted_publication_number="91002-2024",
+                   publication_date="2024-02-14")
+    mod = _mod("B", modifies_publication_number="091002-2024", publication_date="2024-02-14",
+               value_eur=1500.0)
+    sink.handle(_events(award, mod))
+    _assert_one_chain(_state(driver), "P1", "B", 1500.0)
+
+
+def test_a_number_of_seven_digits_has_one_form():
+    from neo4j_sink.publication_number import forms  # pylint: disable=import-outside-toplevel
+    assert "size(ltrim(x, '0')) < 11" in forms("x")
+
+
 def test_split_award_is_repaired_by_restamping(sink, neo4j):
     """The old archive path keyed an award by its notice UUID; the
     modification (search path) by procedure id: two contracts. The
