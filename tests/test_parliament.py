@@ -23,6 +23,10 @@ KELLER = {
         {"code": "Renew", "name": "Renew Europe Group", "start_date": "2019-07-02",
          "end_date": "2024-07-15"},
         {"code": "Renew", "name": "Renew Europe Group", "start_date": "2024-07-16"}],
+    "national_parties": [
+        {"code": "Agir", "name": "Agir - La Droite constructive", "start_date": "2019-07-02",
+         "end_date": "2024-07-15"},
+        {"code": "Ren", "name": "Renaissance", "start_date": "2024-07-16"}],
 }
 VIOLENCE_AGAINST_WOMEN = {
     "process_id": "2022-0066", "label": "2022/0066(COD)", "procedure_type": "COD",
@@ -74,6 +78,9 @@ def test_a_politician_has_the_newest_group_and_the_whole_history():
     assert write.set_props["group_starts"] == ["2019-07-02", "2024-07-16"]
     assert write.set_props["group_ends"] == ["2024-07-15", ""]   # no nulls in a list
     assert write.set_props["mandate_terms"] == [9, 10]
+    assert (write.set_props["party"], write.set_props["party_name"]) == ("Ren", "Renaissance")
+    assert write.set_props["party_codes"] == ["Agir", "Ren"]
+    assert write.set_props["group_name"] == "Renew Europe Group"
     assert write.extra_relationships == [("REPRESENTS", f"{_BASE}/Country/FRA", _OUT)]
 
 
@@ -82,7 +89,7 @@ def test_a_commissioner_represents_no_country():
         "person_id": "101463", "name": "Johannes Hahn", "is_member": False,
         "role": "Member of the Commission"})
     assert write.set_props["role"] == "Member of the Commission"
-    assert write.set_props["group"] is None
+    assert write.set_props["group"] is None and write.set_props["party_name"] is None
     assert write.extra_relationships is None
 
 
@@ -120,7 +127,8 @@ def test_a_speech_whose_speaker_has_not_arrived_keeps_its_link():
 
 def test_a_vote_names_the_voters_on_the_node_and_not_as_edges():
     calls = _handled("UpsertParliamentVote", VOTE)
-    write = RENDERERS["UpsertParliamentVote"](VOTE)
+    write = RENDERERS["UpsertParliamentVote"]({**VOTE, "final": True})
+    assert write.set_props["final"] is True
     assert write.set_props["voters_for"] == ["257139", "197701"]
     assert [q for q, _ in calls if "Politician" in q] == []
     assert write.extra_relationships == [
