@@ -450,6 +450,8 @@ def notice_parties(p: dict) -> dict:
     if p.get("company_gmr_id") and p["company_gmr_id"] not in ids:
         ids.append(p["company_gmr_id"])
     names = [x["name"] for x in winners if x.get("name")]
+    bidders = [x["company_gmr_id"] for x in p.get("parties") or ()
+               if x.get("role") == "named_tenderer" and x.get("company_gmr_id")]
     out = {}
     if p.get("authority_id"):
         out["buyer_id"] = p["authority_id"]
@@ -457,6 +459,8 @@ def notice_parties(p: dict) -> dict:
         out["winner_ids"] = ids
     if names:
         out["winner_names"] = names
+    if bidders:
+        out["bidder_ids"] = bidders
     return out
 
 
@@ -495,8 +499,11 @@ def _render_notice(p: dict) -> CypherWrite:
         # A cleaned TED emit states every winner the notice names, so a
         # winner it no longer names must go from the notice, and the
         # notice is marked as stating its winners in full: ted_winners
-        # then drops the contract's AWARDED_TO edges no notice names.
+        # then drops the contract's AWARDED_TO edges no notice names. It
+        # states its losing bidders too, none as an empty list: without the
+        # property a notice (loaded before it was kept) says nothing of them.
         set_props["parties_known"] = True
+        set_props.setdefault("bidder_ids", [])
         clear += [k for k in _NOTICE_WINNER_FIELDS if k not in set_props and k not in clear]
     clear = clear or None
     if clear:

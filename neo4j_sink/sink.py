@@ -404,10 +404,10 @@ class Neo4jSink(EventConsumer):
         # entity and that edge in place.
         self._apply_contract_chains(chains)
         # After the chain step, which may move a notice to another entity:
-        # a TED contract keeps the winners its notices name now.
+        # a TED contract keeps the winners and bidders its notices name now.
         dropped = ted_winners.reconcile(self._driver, nodes)
         if dropped:
-            logger.info("dropped %d AWARDED_TO edges no notice names", dropped)
+            logger.info("dropped %d awards and bids no notice names", dropped)
         # TED's own value is settled: does the register's still stand in?
         register_values.restate_for_notices(self._driver, nodes)
         # After the entities and their roll-up: a translation applies only
