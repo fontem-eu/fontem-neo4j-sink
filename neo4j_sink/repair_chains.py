@@ -69,6 +69,12 @@ a time in contract_key order: what a new roll-up rule (the contract
 history, the display date and value verdict from the canonical
 notice) needs to reach contracts no new notice will touch.
 
+UNLINKED. `relink` runs the chain step on every modification that names a
+publication number and neither has a MODIFIES edge nor was refused one:
+what a change to how numbers are compared needs (publication_number.py;
+7,212 back-links found a notice in prod on 2026-12-14 once leading zeros
+no longer mattered).
+
 DUPLICATE KEYS. A graph without contract_contract_key_unique can hold
 one contract_key on two :Contract nodes (fontem-shared, 2026-09-28: 12
 keys, each twin carrying the same notice). Such a key plans as a
@@ -108,7 +114,10 @@ import psycopg
 from fontem_event_schemas import EventEnvelope
 from fontem_events.consumer import ConsumerConfig
 
-from .chain import CHAIN_ADOPT_CYPHER, CHAIN_ROLLUP_CYPHER
+from . import publication_number, ted_winners
+from .chain import (
+    CHAIN_ADOPT_CYPHER, CHAIN_ROLLUP_CYPHER, apply_contract_chains, render_contract_chain,
+)
 from .cypher import _ROLLUP_ONLY_KEYS, _notice_kind, notice_parties
 from .plausibility import REJECT, assess_link
 
@@ -139,11 +148,19 @@ _SUSPECTS_CYPHER = (
     "WHERE size([c IN countries WHERE c IS NOT NULL]) > 1 "
     "RETURN e.contract_key AS key, countries"
 )
+_UNLINKED_CYPHER = (
+    "MATCH (m:Notice) WHERE m.modifies_publication_number IS NOT NULL "
+    "AND m.back_link_status IS NULL AND NOT EXISTS { (m)-[:MODIFIES]->() } "
+    "MATCH (t:Notice) WHERE t.ted_publication_number IN "
+    f"{publication_number.forms('m.modifies_publication_number')} AND t <> m "
+    "RETURN DISTINCT m.ted_notice_id AS nid ORDER BY nid"
+)
 # A MODIFIES edge the modifying notice's own back-link names: exactly
 # what the chain step resolves (chain.CHAIN_CANDIDATES_CYPHER). Anything
 # else came from the retired link_ted_modifications.
 _NAMED = ("coalesce(m.modifies_notice_id = t.ted_notice_id "
-          "OR m.modifies_publication_number = t.ted_publication_number, false)")
+          f"OR {publication_number.plain('m.modifies_publication_number')} = "
+          f"{publication_number.plain('t.ted_publication_number')}, false)")
 _MULTI_VERSION_SQL = (
     "SELECT payload->>'ted_notice_id' AS nid FROM events.entity_events "
     "WHERE event_type = 'UpsertContract' AND payload ? 'notice_version' "
@@ -234,7 +251,10 @@ _NOTICES_CYPHER = (
 _RESOLVE_CYPHER = (
     "UNWIND $refs AS ref "
     "OPTIONAL MATCH (p1:Notice { ted_notice_id: ref.nid }) "
-    "OPTIONAL MATCH (p2:Notice { ted_publication_number: ref.pub }) "
+    "OPTIONAL MATCH (p2:Notice) WHERE p2.ted_publication_number IN "
+    f"{publication_number.forms('ref.pub')} "
+    "WITH ref, p1, p2 ORDER BY p2.ted_notice_id "
+    "WITH ref, p1, head(collect(p2)) AS p2 "
     "WITH ref, coalesce(p1, p2) AS p WHERE p IS NOT NULL "
     "RETURN ref.m AS m, p.ted_notice_id AS target, "
     "EXISTS { (:Notice { ted_notice_id: ref.m })-[:MODIFIES]->(p) } AS linked"
@@ -284,6 +304,9 @@ def facts(payload: dict) -> dict:
         "buyer_ids": [parties["buyer_id"]] if "buyer_id" in parties else [],
         "winner_ids": parties.get("winner_ids", []),
         "winner_names": parties.get("winner_names", []),
+        "ted_publication_number": payload.get("ted_publication_number"),
+        "modifies_publication_number": payload.get("modifies_publication_number"),
+        "modifies_notice_id": payload.get("modifies_notice_id"),
     }
 
 
@@ -478,6 +501,20 @@ class Repairer:
             for nid in nids:
                 s.run(CHAIN_ADOPT_CYPHER, nid=nid)
         self.roll_up(nids)
+
+    def unlinked(self) -> list[str]:
+        """Modifications whose back-link finds a notice they are not linked to."""
+        with self._driver.session() as s:
+            return [r["nid"] for r in s.run(_UNLINKED_CYPHER)]
+
+    def relink(self, nids: list[str]) -> None:
+        """The sink's own chain step: link, adopt, roll up, then the
+        contract's suppliers as its notices name them."""
+        for i in range(0, len(nids), _REPLAY_BATCH):
+            batch = nids[i:i + _REPLAY_BATCH]
+            apply_contract_chains(self._driver, [
+                render_contract_chain({"ted_notice_id": nid}) for nid in batch])
+            ted_winners.drop_unnamed(self._driver, batch)
 
     def count_stray(self) -> int:
         with self._driver.session() as s:
@@ -683,6 +720,11 @@ def _parser() -> argparse.ArgumentParser:
     readopt.add_argument("--dual-homed", action="store_true", required=True)
     readopt.add_argument("--apply", action="store_true",
                          help="without it, count them and change nothing")
+    relink = sub.add_parser("relink", help="run the chain step on every modification "
+                                           "whose back-link finds a notice it is "
+                                           "not linked to")
+    relink.add_argument("--apply", action="store_true",
+                        help="without it, count them and change nothing")
     versions = sub.add_parser("versions", help="replay the newest version of every "
                                                "notice the graph holds an older one of")
     versions.add_argument("--apply", action="store_true",
@@ -737,6 +779,15 @@ def _readopt(repairer: Repairer, apply: bool) -> int:
     return 0
 
 
+def _relink(repairer: Repairer, apply: bool) -> int:
+    nids = repairer.unlinked()
+    print(f"{len(nids)} modifications name a notice they are not linked to")
+    if apply:
+        repairer.relink(nids)
+        print(f"chain step run; {len(repairer.unlinked())} still are")
+    return 0
+
+
 def _versions(repairer: Repairer, apply: bool) -> int:
     behind = repairer.versions_behind()
     for nid, _seq, payload in behind:
@@ -773,16 +824,12 @@ def main(argv: "list[str] | None" = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
     repairer = _connect()
     apply = getattr(args, "apply", False)
-    if args.cmd == "rollup":
-        if args.all_contracts:
-            return _rollup_all(repairer, apply)
-        return _rollup(repairer, apply)
-    if args.cmd == "unlink":
-        return _unlink(repairer, apply)
-    if args.cmd == "versions":
-        return _versions(repairer, apply)
-    if args.cmd == "readopt":
-        return _readopt(repairer, apply)
+    commands = {"rollup": _rollup, "unlink": _unlink, "versions": _versions,
+                "relink": _relink, "readopt": _readopt}
+    if getattr(args, "all_contracts", False):
+        return _rollup_all(repairer, apply)
+    if args.cmd in commands:
+        return commands[args.cmd](repairer, apply)
 
     keys = list(getattr(args, "entity", []))
     dual = getattr(args, "dual_homed", False)

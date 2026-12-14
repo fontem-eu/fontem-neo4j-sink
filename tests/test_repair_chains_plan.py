@@ -275,7 +275,8 @@ def test_the_stray_queries_name_like_the_chain_step():
               repair_chains._COUNT_STRAY_CYPHER, repair_chains._STALE_ORDER_CYPHER,
               repair_chains._SUPERSEDED_CURRENT_CYPHER):
         assert ("m.modifies_notice_id = t.ted_notice_id "
-                "OR m.modifies_publication_number = t.ted_publication_number" in q)
+                "OR ltrim(m.modifies_publication_number, '0') = "
+                "ltrim(t.ted_publication_number, '0')" in q)
     assert repair_chains._STRAY_CYPHER.startswith(
         "UNWIND $nids AS nid MATCH (:Notice { ted_notice_id: nid })")
     assert "LIMIT $limit" in repair_chains._UNLINK_STRAY_CYPHER

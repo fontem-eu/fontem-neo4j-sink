@@ -89,3 +89,23 @@ def test_different_countries_alone_do_not_reject():
     award = dict(DB_NETZ_MOD, country="AUT", title="x y z", winner_ids=["q"],
                  winner_names=["Q"])
     assert assess_link(DB_NETZ_MOD, award).status == OK
+
+
+def test_a_number_that_matches_by_its_zeros_only_needs_something_in_common():
+    """CZE D55 Olomouc - Kokory names "11737-2023"; 011737-2023 is a Czech
+    consultancy contract. The number is the national register's."""
+    road = {"nid": "M", "title": "D55 5501 Olomouc - Kokory", "country": "CZE",
+            "winner_names": ["EUROVIA CZ a.s."], "modifies_publication_number": "11737-2023"}
+    advice = {"nid": "011737-2023", "title": "Strategické a manažerské poradenství",
+              "country": "CZE", "winner_names": ["Moore Advisory CZ s.r.o."],
+              "ted_publication_number": "011737-2023"}
+    verdict = assess_link(road, advice)
+    assert verdict.status == REJECT and "leading zeros" in verdict.reason
+    assert assess_link(road, {**advice, "title": road["title"]}).status == OK
+    # written as published, or named by its id as well: judged as ever
+    assert assess_link({**road, "modifies_publication_number": "011737-2023"},
+                       advice).status == DOUBTFUL
+    assert assess_link({**road, "modifies_notice_id": "011737-2023"}, advice).status == DOUBTFUL
+    # too little to judge is not enough either
+    assert assess_link({"modifies_publication_number": "11737-2023"},
+                       {"ted_publication_number": "011737-2023"}).status == REJECT

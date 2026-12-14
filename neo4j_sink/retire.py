@@ -11,6 +11,12 @@ A contract whose current notice is the retired one but which has no
 :Notice at all goes too.
 Buyers and suppliers stay; only their edges to the retired contract go.
 
+A contract that keeps another notice is put together again from what it
+keeps (chain.CHAIN_ROLLUP_CYPHER, ted_winners): 4,869 contracts showed as
+their current notice a modification's copy under an unpadded number
+("92074-2023", held again as "092074-2023", fontem-api#812), and a copy
+that never stated its suppliers kept every old one in place.
+
 A retirement applies only while the id it names as staying is in the
 graph, as a notice or as a contract's current notice. One that names
 nothing is refused and logged, so a wrong event cannot remove the only
@@ -20,6 +26,8 @@ from __future__ import annotations
 
 import logging
 
+from neo4j_sink import ted_winners
+from neo4j_sink.chain import CHAIN_ROLLUP_CYPHER
 from neo4j_sink.writes import CypherWrite
 
 logger = logging.getLogger(__name__)
@@ -51,15 +59,27 @@ _RETIRE_EMPTY_CONTRACTS = (
     "DETACH DELETE ct "
     "RETURN count(*) AS contracts"
 )
+# One notice of each contract that stays: it stands for the contract.
+_KEPT_NOTICES = (
+    "UNWIND $homes AS home "
+    "MATCH (n:Notice)-[:NOTICE_OF]->(ct:Contract) WHERE elementId(ct) = home "
+    "RETURN home, min(n.ted_notice_id) AS nid"
+)
 
 
-def _retire(tx, rows: list[dict]) -> tuple[int, int]:
+def _retire(tx, rows: list[dict]) -> tuple[int, int, list[str]]:
+    """(notices removed, contracts removed, one notice of each contract that
+    lost a notice and stays)."""
     record = tx.run(_RETIRE_NOTICES, rows=rows).single()
     notices, homes = (record["notices"], record["homes"]) if record else (0, [])
     if not homes:
-        return notices, 0
-    record = tx.run(_RETIRE_EMPTY_CONTRACTS, homes=sorted(set(homes))).single()
-    return notices, record["contracts"] if record else 0
+        return notices, 0, []
+    homes = sorted(set(homes))
+    kept = sorted({r["nid"] for r in tx.run(_KEPT_NOTICES, homes=homes)})
+    record = tx.run(_RETIRE_EMPTY_CONTRACTS, homes=homes).single()
+    if kept:
+        tx.run(CHAIN_ROLLUP_CYPHER, rows=[{"nid": nid} for nid in kept])
+    return notices, record["contracts"] if record else 0, kept
 
 
 def render_retire_contract_notice(p: dict) -> CypherWrite:
@@ -73,7 +93,8 @@ def apply_retirements(driver, writes: list[CypherWrite]) -> tuple[int, int]:
     rows = [{"nid": w.primary_key["ted_notice_id"], "kept": w.set_props["superseded_by"]}
             for w in writes]
     with driver.session() as session:
-        notices, contracts = session.execute_write(_retire, rows)
+        notices, contracts, kept = session.execute_write(_retire, rows)
+    ted_winners.drop_unnamed(driver, kept)
     if notices < len(rows):
         logger.info("retire: %d of %d notices not removed (already gone, or what "
                     "they name as staying is not in the graph)", len(rows) - notices, len(rows))

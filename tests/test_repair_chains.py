@@ -386,3 +386,27 @@ def test_rollup_all_rederives_every_contract(sink, neo4j):
         ids = s.run("MATCH (e:Contract {contract_key: 'P1'}) "
                     "RETURN e.history_notice_ids AS ids").single()["ids"]
     assert ids == ["A", "M1"]
+
+
+def test_relink_links_what_leading_zeros_kept_apart(sink, neo4j):
+    """As an older sink left them: the modification on a contract of its own."""
+    _, driver = neo4j
+    award = _award(ted_notice_id="047807-2023", ted_publication_number="047807-2023",
+                   contract_key="047807-2023", procedure_id=None, notice_version=None,
+                   publication_date="2023-01-20")
+    mod = _mod("M9", contract_key="P9", procedure_id="P9", publication_date="2024-02-14",
+               modifies_publication_number="999999-2023", value_eur=1500.0)
+    sink.handle(_events(award, mod))
+    with driver.session() as s:
+        s.run("MATCH (m:Notice {ted_notice_id: 'M9'}) "
+              "SET m.modifies_publication_number = '47807-2023'")
+    assert sorted(_state(driver)["entities"]) == ["047807-2023", "P9"]
+
+    repairer = Repairer(sink, FakeLog())
+    assert repairer.unlinked() == ["M9"]
+    repairer.relink(repairer.unlinked())
+
+    state = _state(driver)
+    assert list(state["entities"]) == ["047807-2023"]
+    assert state["entities"]["047807-2023"]["current_value"] == 1500.0
+    assert not repairer.unlinked()
