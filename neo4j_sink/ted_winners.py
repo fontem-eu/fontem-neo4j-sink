@@ -1,4 +1,4 @@
-"""A TED contract's winners are the ones its notices name now.
+"""A TED contract's winners and bidders are the ones its notices name now.
 
 The AWARDED_TO edges of a TED contract accumulate from every notice of
 its chain (the award and its modifications), so an edge outlived the
@@ -21,11 +21,18 @@ Only when every notice of the contract states its winners in full
 (parties_known: a cleaned emit, cypher._render_notice) and at least one
 notice exists: a legacy notice that never stated them, or a contract
 known only from a legacy key, keeps its edges. Register contracts
-(``source`` set) are left to register_edges."""
+(``source`` set) are left to register_edges.
+
+BID_ON, from a named bidder who did not win, goes the same way, against
+Notice.bidder_ids: a notice resent after the loader stopped attaching
+suppliers by name left the bid on the namesake beside the right one (ASCENT
+and GROUP S twice on 145511-2026, prod 2026-12-14). Notices from before
+bidder_ids was kept have none, and their contract keeps its bids until they
+are sent again."""
 
 from __future__ import annotations
 
-_RECONCILE = (
+_WINNERS = (
     "UNWIND $ids AS nid "
     "MATCH (:Notice {ted_notice_id: nid})-[:NOTICE_OF]->(k:Contract) "
     "WITH DISTINCT k "
@@ -41,6 +48,19 @@ _RECONCILE = (
     "RETURN count(r) AS dropped"
 )
 
+_BIDDERS = (
+    "UNWIND $ids AS nid "
+    "MATCH (:Notice {ted_notice_id: nid})-[:NOTICE_OF]->(k:Contract) "
+    "WITH DISTINCT k "
+    "WHERE k.source IS NULL "
+    "AND NOT EXISTS { MATCH (n:Notice)-[:NOTICE_OF]->(k) WHERE n.bidder_ids IS NULL } "
+    "MATCH (b)-[r:BID_ON]->(k) "
+    "WHERE b.gmr_id IS NOT NULL "
+    "AND NOT EXISTS { MATCH (n:Notice)-[:NOTICE_OF]->(k) WHERE b.gmr_id IN n.bidder_ids } "
+    "DELETE r "
+    "RETURN count(r) AS dropped"
+)
+
 
 def stated_notice_ids(writes) -> list[str]:
     """The ted_notice_id of every notice in a batch that states its winners."""
@@ -52,11 +72,11 @@ def stated_notice_ids(writes) -> list[str]:
 
 
 def reconcile(driver, writes) -> int:
-    """Drop the AWARDED_TO edges no notice of their contract names any
-    more; returns how many were dropped."""
+    """Drop the AWARDED_TO and BID_ON edges no notice of their contract
+    names any more; returns how many were dropped."""
     ids = stated_notice_ids(writes)
     if not ids:
         return 0
     with driver.session() as session:
-        record = session.run(_RECONCILE, ids=ids).single()
-    return record["dropped"] if record else 0
+        records = [session.run(query, ids=ids).single() for query in (_WINNERS, _BIDDERS)]
+    return sum(record["dropped"] for record in records if record)

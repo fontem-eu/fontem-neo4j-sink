@@ -86,7 +86,17 @@ def test_the_reconcile_starts_from_the_stated_notices_not_their_emitted_keys():
     session.run.return_value.single.return_value = {"dropped": 3}
     mod = render_upsert_contract(_payload(ted_notice_id="m-1", contract_key="proc:M-1",
                                           notice_kind="modification", cleaning_rules=[]))[0]
-    assert ted_winners.reconcile(driver, [mod]) == 3
-    query, params = session.run.call_args.args[0], session.run.call_args.kwargs
-    assert params == {"ids": ["m-1"]}
-    assert "(:Notice {ted_notice_id: nid})-[:NOTICE_OF]->(k:Contract)" in query
+    assert ted_winners.reconcile(driver, [mod]) == 6            # 3 awards, 3 bids
+    for call in session.run.call_args_list:
+        assert call.kwargs == {"ids": ["m-1"]}
+        assert "(:Notice {ted_notice_id: nid})-[:NOTICE_OF]->(k:Contract)" in call.args[0]
+
+
+def test_a_cleaned_notice_states_its_losing_bidders_none_included():
+    parties = [{"company_gmr_id": "co-1", "name": "A", "role": "winner"},
+               {"company_gmr_id": "co-2", "name": "B", "role": "named_tenderer"}]
+    named = render_upsert_contract(_payload(cleaning_rules=[], parties=parties))[0]
+    assert named.set_props["bidder_ids"] == ["co-2"]
+    assert named.set_props["winner_ids"] == ["co-1"]
+    assert render_upsert_contract(_payload(cleaning_rules=[]))[0].set_props["bidder_ids"] == []
+    assert "bidder_ids" not in render_upsert_contract(_payload())[0].set_props

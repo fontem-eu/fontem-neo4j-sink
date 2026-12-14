@@ -57,6 +57,37 @@ def test_a_notice_that_never_stated_its_winners_keeps_them_all(sink, neo4j):
     assert _winners(driver) == ["co-new", "co-old"]
 
 
+def _bidders(driver):
+    with driver.session() as s:
+        return sorted(r["b"] for r in s.run(
+            "MATCH (:Contract {contract_key: $k})<-[:BID_ON]-(c) RETURN c.gmr_id AS b", k=_KEY))
+
+
+def _bid(*companies):
+    return {"parties": [{"company_gmr_id": c, "name": c, "role": "named_tenderer"}
+                        for c in companies]}
+
+
+@needs_docker
+def test_a_bid_moves_with_the_bidder_the_notice_names_now(sink, neo4j):
+    """Prod, 2026-12-14 (TED 145511-2026): resent, ASCENT's bid stood on the
+    namesake it was once attached to and on its own record."""
+    _, driver = neo4j
+    sink.handle([_notice(1, "n-1", "co-w", **_CLEANED, **_bid("co-namesake", "co-b"))])
+    assert _bidders(driver) == ["co-b", "co-namesake"]
+    sink.handle([_notice(2, "n-1", "co-w", **_CLEANED, **_bid("co-own", "co-b"))])
+    assert _bidders(driver) == ["co-b", "co-own"]
+    assert _winners(driver) == ["co-w"]
+
+
+@needs_docker
+def test_bids_stay_while_a_notice_of_the_contract_says_nothing_of_them(sink, neo4j):
+    _, driver = neo4j
+    sink.handle([_notice(1, "n-a", "co-w", **_bid("co-1")),
+                 _notice(2, "n-m", "co-w", kind="modification", date="2026-05-01", **_CLEANED)])
+    assert _bidders(driver) == ["co-1"]
+
+
 def _entity_winners(driver, notice_id):
     with driver.session() as s:
         return sorted(r["w"] for r in s.run(
