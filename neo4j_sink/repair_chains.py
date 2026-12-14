@@ -824,18 +824,12 @@ def main(argv: "list[str] | None" = None) -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s %(message)s")
     repairer = _connect()
     apply = getattr(args, "apply", False)
-    if args.cmd == "rollup":
-        if args.all_contracts:
-            return _rollup_all(repairer, apply)
-        return _rollup(repairer, apply)
-    if args.cmd == "unlink":
-        return _unlink(repairer, apply)
-    if args.cmd == "versions":
-        return _versions(repairer, apply)
-    if args.cmd == "relink":
-        return _relink(repairer, apply)
-    if args.cmd == "readopt":
-        return _readopt(repairer, apply)
+    commands = {"rollup": _rollup, "unlink": _unlink, "versions": _versions,
+                "relink": _relink, "readopt": _readopt}
+    if getattr(args, "all_contracts", False):
+        return _rollup_all(repairer, apply)
+    if args.cmd in commands:
+        return commands[args.cmd](repairer, apply)
 
     keys = list(getattr(args, "entity", []))
     dual = getattr(args, "dual_homed", False)
