@@ -40,6 +40,17 @@ def test_a_filler_creation_date_is_withdrawn(neo4j, sink):
     assert row == {"d": None, "city": "Lyon", "name": "Alpha"}
 
 
+def test_another_companys_vat_is_withdrawn(neo4j, sink):
+    """Amarante near Lille carried the VAT of the one that trains EU staff."""
+    _, driver = neo4j
+    sink.handle([_company("w-5", 1, vat="FR32831133772", registered_as="788678720")])
+    sink.handle([_ev("UpsertCompany", {"gmr_id": "w-5", "vat": None}, 2)])
+    with driver.session() as s:
+        row = s.run("MATCH (c:Company {gmr_id: 'w-5'}) RETURN c.vat AS vat, "
+                    "c.registered_as AS number, c.name AS name").single().data()
+    assert row == {"vat": None, "number": "788678720", "name": "Alpha"}
+
+
 def test_the_last_word_in_a_batch_counts(neo4j, sink):
     _, driver = neo4j
     sink.handle([_company("w-2", 1, share_capital=10.0), _company("w-2", 2, share_capital=None)])

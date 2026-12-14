@@ -58,9 +58,11 @@ from neo4j_sink.value_clears import (
 
 # The facts of a company an explicit null takes back: a strike-off that turns
 # out to be none, a capital the register no longer states, a creation date
-# that was filler (GLEIF's 1 January 1900). An absent key says nothing.
+# that was filler (GLEIF's 1 January 1900), a VAT number that is another
+# company's (a TED supplier once attached by its name). An absent key says
+# nothing.
 _WITHDRAWABLE = ("share_capital", "share_capital_currency", "struck_off_date",
-                 "entity_creation_date")
+                 "entity_creation_date", "vat")
 
 
 def render_upsert_company(p: dict) -> CypherWrite:
