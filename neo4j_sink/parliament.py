@@ -56,12 +56,15 @@ def _periods(prefix: str, periods: list[dict] | None, fields: tuple[str, ...]) -
 
 def render_upsert_politician(p: dict) -> CypherWrite:
     """A speaker or voter in plenary, by the Parliament's person number.
-    `group` is the newest political group; the history is in group_*."""
-    groups = p.get("groups") or []
+    `group` and `party` are the newest political group and national party,
+    with their names; the histories are in group_* and party_*."""
     props = _props(p, ("name", "given_name", "family_name", "is_member", "role", "country"))
-    props["group"] = groups[-1]["code"] if groups else None
-    props["group_codes"] = [g["code"] for g in groups]
-    props.update(_periods("group", groups, ("name",)))
+    for prefix, field in (("group", "groups"), ("party", "national_parties")):
+        memberships = p.get(field) or []
+        newest = memberships[-1] if memberships else {}
+        props[prefix] = newest.get("code")
+        props[f"{prefix}_name"] = newest.get("name")
+        props.update(_periods(prefix, memberships, ("code", "name")))
     mandates = p.get("mandates") or []
     props["mandate_terms"] = [m["term"] for m in mandates]
     props.update(_periods("mandate", mandates, ()))
@@ -123,7 +126,7 @@ def render_upsert_parliament_vote(p: dict) -> CypherWrite:
         label="ParliamentVote",
         primary_key={"vote_id": p["vote_id"]},
         set_props={**_props(p, (
-            "sitting_date", "voted_at", "item_id", "subject", "outcome",
+            "sitting_date", "voted_at", "item_id", "subject", "final", "outcome",
             "votes_for", "votes_against", "votes_abstention",
             "voters_for", "voters_against", "voters_abstention",
             "corrected_to_for", "corrected_to_against", "corrected_to_abstention")),
