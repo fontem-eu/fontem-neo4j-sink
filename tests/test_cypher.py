@@ -33,6 +33,18 @@ def test_company_round_trip():
     assert "lei" not in w.set_props
 
 
+def test_a_notice_profile_is_written_and_its_empty_fields_cleared():
+    w = render_upsert_company({
+        "gmr_id": "abc", "notice_postal_codes": ["94523", "31000"], "notice_cities": ["Rungis"],
+        "notice_size": "large", "notice_listed": False, "notice_websites": None,
+        "notice_email_domains": None,
+    })
+    assert w.set_props["notice_postal_codes"] == ["94523", "31000"]
+    assert w.set_props["notice_listed"] is False
+    assert {"notice_websites", "notice_email_domains"} <= set(w.clear_props)
+    assert "notice_nuts" not in (w.clear_props or [])  # absent says nothing
+
+
 def test_sanction_keyed_by_entity_id():
     w = render_upsert_sanctioned_entity({
         "entity_id": "x", "eu_reference": "EU.1",

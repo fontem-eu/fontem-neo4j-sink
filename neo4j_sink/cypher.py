@@ -56,13 +56,19 @@ from neo4j_sink.value_clears import (
 )
 
 
+#: What tender notices say of a record (event-schemas 0.42.0). A profile
+#: comes whole: what it states null, no notice states any more.
+NOTICE_PROFILE = ("notice_postal_codes", "notice_cities", "notice_nuts", "notice_websites",
+                  "notice_email_domains", "notice_size", "notice_listed",
+                  "notice_natural_person", "notice_owner_countries")
+
 # The facts of a company an explicit null takes back: a strike-off that turns
 # out to be none, a capital the register no longer states, a creation date
 # that was filler (GLEIF's 1 January 1900), a VAT number that is another
-# company's (a TED supplier once attached by its name). An absent key says
-# nothing.
+# company's (a TED supplier once attached by its name), a notice profile's
+# field. An absent key says nothing.
 _WITHDRAWABLE = ("share_capital", "share_capital_currency", "struck_off_date",
-                 "entity_creation_date", "vat")
+                 "entity_creation_date", "vat", *NOTICE_PROFILE)
 
 
 def render_upsert_company(p: dict) -> CypherWrite:
@@ -83,6 +89,7 @@ def render_upsert_company(p: dict) -> CypherWrite:
                 # What a national register adds (France's DECP and INPI's).
                 "activity_code", "size_category", "share_capital",
                 "share_capital_currency", "struck_off_date",
+                *NOTICE_PROFILE,
             ) if p.get(k) is not None
         },
         clear_props=[k for k in _WITHDRAWABLE if k in p and p[k] is None] or None,
