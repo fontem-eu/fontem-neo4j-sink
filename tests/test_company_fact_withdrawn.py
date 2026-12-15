@@ -57,3 +57,17 @@ def test_the_last_word_in_a_batch_counts(neo4j, sink):
     assert _held(driver, "w-2")["capital"] is None
     sink.handle([_company("w-3", 1, share_capital=None), _company("w-3", 2, share_capital=20.0)])
     assert _held(driver, "w-3")["capital"] == 20.0
+
+
+def test_a_notice_profile_replaces_the_last(neo4j, sink):
+    """A profile comes whole; what it leaves null goes, the register's facts stay."""
+    _, driver = neo4j
+    sink.handle([_company("w-6", 1, city="Rungis", notice_postal_codes=["94523", "31000"],
+                          notice_websites=["trescal.com"], notice_listed=True)])
+    sink.handle([_ev("UpsertCompany", {"gmr_id": "w-6", "notice_postal_codes": ["31000"],
+                                       "notice_websites": None, "notice_listed": None}, 2)])
+    with driver.session() as s:
+        row = s.run("MATCH (c:Company {gmr_id: 'w-6'}) RETURN c.notice_postal_codes AS codes, "
+                    "c.notice_websites AS web, c.notice_listed AS listed, "
+                    "c.city AS city").single().data()
+    assert row == {"codes": ["31000"], "web": None, "listed": None, "city": "Rungis"}
