@@ -68,5 +68,6 @@ def test_a_notice_profile_replaces_the_last(neo4j, sink):
                                        "notice_websites": None, "notice_listed": None}, 2)])
     with driver.session() as s:
         row = s.run("MATCH (c:Company {gmr_id: 'w-6'}) RETURN c.notice_postal_codes AS codes, "
-                    "c.notice_websites AS web, c.notice_listed AS listed, c.city AS city").single().data()
+                    "c.notice_websites AS web, c.notice_listed AS listed, "
+                    "c.city AS city").single().data()
     assert row == {"codes": ["31000"], "web": None, "listed": None, "city": "Rungis"}
