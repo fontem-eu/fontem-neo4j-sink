@@ -110,6 +110,18 @@ def test_the_index_migration_creates_the_ticker_venue_index():
         "CREATE INDEX listing_ticker_venue IF NOT EXISTS FOR (l:Listing) ON (l.ticker, l.venue)"]
 
 
+def test_the_isin_index_migration_creates_the_isin_index():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "listing_isin_index", "migrations/listing_isin_index_2026_12.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    driver = _Driver()
+    module.migrate(driver)
+    assert [c for c, _p in driver.runs] == [
+        "CREATE INDEX listing_isin IF NOT EXISTS FOR (l:Listing) ON (l.isin)"]
+
+
 def _unlink(ticker, venue, company=BOUYGUES):
     return render_unlink_listing({"ticker": ticker, "company_gmr_id": company,
                                   "exchange": venue, "reason": "isin_owned_by_other_lei"})
