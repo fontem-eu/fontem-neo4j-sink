@@ -4,7 +4,7 @@ written and no older list survives (writes.storable)."""
 # pylint: disable=redefined-outer-name,unused-import
 from tests.test_bracket_loss_repro import _ev
 from tests.test_contract_chain_replay import neo4j, sink, _docker_available  # noqa: F401
-from tests.test_register_contract_detail import needs_docker
+from tests.test_register_contract_detail_neo4j import needs_docker
 
 
 def _contract(seq, key, **over):
