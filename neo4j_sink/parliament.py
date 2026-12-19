@@ -7,7 +7,10 @@
 Every key is the Parliament's own identifier, or a CELEX number, so no edge
 here rests on a name. How each member voted stays on the vote as three lists
 of person numbers: a roll call has some 600 voters, and as edges the archive
-would be ten million of them, all into a thousand :Politician nodes.
+would be ten million of them, all into a thousand :Politician nodes. Final
+votes only (on the whole text, 1.3M edges) are also
+(:Politician)-[:VOTED {position}]->(:ParliamentVote), made from these lists by
+fontem-api's link_by_keys job, not here.
 
 Its own module for the same reason as conflicts.py: cypher.py is at its size
 limit, and these renderers share only the CypherWrite shape.
