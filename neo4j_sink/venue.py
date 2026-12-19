@@ -1,8 +1,9 @@
 """A trading venue (UpsertVenue): one ISO 10383 MIC record, keyed by MIC.
 
 A Listing names its venue by MIC, or by an OpenFIGI exchange code that maps
-to one; readers join a Listing to its :Venue through that, so the sink makes
-no edge and a venue never waits on its listings or they on it."""
+to one; the sink makes no edge, so a venue never waits on its listings or
+they on it. fontem-api's link_by_keys job links a listing that carries a MIC
+(TRADED_ON) and a venue to its operator by LEI (OPERATED_BY), daily."""
 from __future__ import annotations
 
 from .writes import CypherWrite
