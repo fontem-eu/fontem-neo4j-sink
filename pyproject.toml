@@ -12,7 +12,7 @@ requires-python = ">=3.11"
 # pin without dropping a matching wheel into vendor/ (or vice-versa)
 # fails the Docker build — see `vendor/CHECK_VERSIONS.md`.
 dependencies = [
-    "fontem-events==0.7.1",
+    "fontem-events==0.8.0",
     "fontem-event-schemas==0.37.1",
     "neo4j>=6.4.1",
     "psycopg[binary]>=3.3.9",
