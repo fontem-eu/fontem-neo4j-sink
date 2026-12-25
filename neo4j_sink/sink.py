@@ -23,7 +23,7 @@ from fontem_events import EventConsumer
 from neo4j import GraphDatabase
 from neo4j import exceptions as neo4j_exceptions
 
-from . import (register_edges, register_values, retire, retire_register, retract,
+from . import (register_edges, register_values, retire, retire_register, retract, sole,
                ted_winners, text_derivations, translations)
 from .chain import apply_contract_chains
 from .cypher import RENDERERS, CypherWrite, label_for_graph
@@ -594,18 +594,18 @@ class Neo4jSink(EventConsumer):
         by (src_label, src-key-shape, tgt_label, rel_type, direction)
         into one UNWIND MATCH+MERGE per group."""
         groups: dict = defaultdict(list)
-        for src_label, src_key, rel_type, target_iri, props in rel_items:
+        for src_label, src_key, rel_type, target_iri, props in sole.last_sole(rel_items):
             tgt_label, tgt_key = self._iri_to_label_key(target_iri)
             if (tgt_label == src_label
                     and src_key.get(self._key_field(src_label)) == tgt_key):
                 continue
             edge_props = dict(props)
             direction = edge_props.pop("_direction", "from_source")
-            gkey = (src_label, tuple(sorted(src_key.keys())),
-                    tgt_label, rel_type, direction)
+            gkey = (src_label, tuple(sorted(src_key.keys())), tgt_label, rel_type,
+                    direction, edge_props.pop("_sole", False) and direction == "from_source")
             groups[gkey].append((src_key, tgt_key, edge_props))
         for gkey, items in groups.items():
-            src_label, src_keyset, tgt_label, rel_type, direction = gkey
+            src_label, src_keyset, tgt_label, rel_type, direction, only = gkey
             src_match = ", ".join(f"{k}: row.{k}" for k in src_keyset)
             tgt_field = self._key_field(tgt_label)
             if direction == "from_target":
@@ -627,6 +627,7 @@ class Neo4jSink(EventConsumer):
                 f"MERGE {arrow} "
                 + self._rel_on_create(rel_type, direction)
                 + "SET r += row.props"
+                + sole.drop_others(rel_type, only)
             )
             rows = [{**src_key, "tgt_key": tgt_key, "props": p}
                     for src_key, tgt_key, p in items]
@@ -915,6 +916,7 @@ class Neo4jSink(EventConsumer):
             f"MERGE {arrow} "
             + self._rel_on_create(rel_type, direction)
             + "SET r += $props"
+            + sole.drop_others(rel_type, props.pop("_sole", False) and direction == "from_source")
         )
         with self._driver.session() as session:
             session.run(cypher, **src_key, tgt_key=tgt_key, props=props)
