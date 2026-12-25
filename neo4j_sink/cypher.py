@@ -46,6 +46,7 @@ from neo4j_sink import translations as title_translations
 from neo4j_sink.exchange_rate import render_upsert_exchange_rate
 from neo4j_sink.retire import render_retire_contract_notice
 from neo4j_sink.retire_register import render_retire_register_contract
+from neo4j_sink import sole
 from neo4j_sink.retract import render_retract_minted_entity, render_retract_relationship
 from neo4j_sink.venue import render_map_venue_codes, render_upsert_venue
 from neo4j_sink.writes import CypherWrite
@@ -902,11 +903,10 @@ def render_upsert_disclosure(p: dict) -> CypherWrite:
     set_props.update(_flatten_disclosure_details(p.get("details")))
     extras: list[tuple[str, str, dict]] = []
     if cid := p.get("company_gmr_id"):
-        extras.append((
-            "FILED_BY",
-            f"http://data.fontem.eu/id/Company/{cid}",
-            {"_direction": "from_source"},
-        ))
+        edge = {"_direction": "from_source"}
+        if p["system"] in sole.SOLE_FILER_SYSTEMS:
+            edge["_sole"] = True
+        extras.append(("FILED_BY", f"http://data.fontem.eu/id/Company/{cid}", edge))
     # Cohesion projects link to their funding :Programme (itself
     # FINANCED_BY a :Fund). The loader passes the stable programme code
     # in details; the Programme/Fund taxonomy nodes are emitted ahead of
