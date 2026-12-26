@@ -458,8 +458,7 @@ def test_trade_flow_is_one_year_keyed_by_its_parts():
     assert w.label == "TradeFlow"
     assert w.primary_key == {"flow_id": "HUN-RUS-2709-import-2025"}
     # The parts stay queryable on their own, and the months travel whole.
-    assert w.set_props["partner"] == "RUS"
-    assert w.set_props["year"] == 2025
+    assert (w.set_props["partner"], w.set_props["year"]) == ("RUS", 2025)
     assert len(w.set_props["monthly_value_eur"]) == 12
     assert w.set_props["quantity_kg"] == 4280875000
 
@@ -502,8 +501,7 @@ def test_trade_total_is_one_year_keyed_without_a_product():
     assert w.label == "TradeTotal"
     assert w.primary_key == {"total_id": "DEU-RUS-export-2014"}
     assert "product" not in w.set_props
-    assert w.set_props["reporter"] == "DEU"
-    assert w.set_props["year"] == 2014
+    assert (w.set_props["reporter"], w.set_props["year"]) == ("DEU", 2014)
     assert len(w.set_props["monthly_value_eur"]) == 12
     assert w.set_props["value_eur"] == 29270000000.0
 
@@ -894,8 +892,7 @@ def test_merge_company_partitions_by_entity_kind():
     cyphers = [c.args[0] for c in sess.run.call_args_list]
     fund_c = [c for c in cyphers if "SET x:InvestmentFund REMOVE x:Company" in c]
     revert_c = [c for c in cyphers if "SET x:Company REMOVE x:InvestmentFund" in c]
-    assert len(fund_c) == 1
-    assert len(revert_c) == 1
+    assert (len(fund_c), len(revert_c)) == (1, 1)
     # the FUND row went to the fund cypher, the GENERAL row to revert
     fund_rows = next(c.kwargs["rows"] for c in sess.run.call_args_list
                      if "REMOVE x:Company" in c.args[0])
@@ -973,8 +970,7 @@ def test_contract_full_emit_splits_into_notice_and_contract():
         "current_value": 90.0,
         "contract_key": "proc:P-2",
     })
-    assert isinstance(writes, list)
-    assert len(writes) == 3
+    assert (isinstance(writes, list), len(writes)) == (True, 3)
     notice, contract, chain = writes
     assert chain.label == "_ContractChain"
     assert chain.primary_key == {"ted_notice_id": "2025-OJS111-000002"}
