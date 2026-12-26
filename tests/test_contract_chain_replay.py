@@ -637,7 +637,8 @@ def test_a_typo_in_a_back_link_does_not_fuse_two_contracts(sink, neo4j):
                     "n.buyer_id AS buyer, n.winner_ids AS winners").single()
     assert row["status"] == "rejected"
     assert "BGR is not DEU" in row["reason"]
-    assert row["buyer"] == "unwe" and row["winners"] == ["alfalift"]
+    assert row["buyer"] == "unwe"
+    assert row["winners"] == ["alfalift"]
 
 
 def test_the_typo_is_refused_in_the_reverse_direction_too(sink, neo4j):
@@ -681,7 +682,8 @@ def test_an_ordinary_link_carries_no_marker(sink, neo4j):
     with driver.session() as s:
         row = s.run("MATCH (n:Notice {ted_notice_id: 'M1'}) RETURN "
                     "n.back_link_status AS s, n.back_link_reason AS r").single()
-    assert row["s"] is None and row["r"] is None
+    assert row["s"] is None
+    assert row["r"] is None
 
 
 # ── chronology: versions and same-day notices ─────────────────────

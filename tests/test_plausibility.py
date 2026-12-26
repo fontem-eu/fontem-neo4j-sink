@@ -18,7 +18,8 @@ DB_NETZ_MOD = {
 
 def test_the_typo_that_fused_a_bulgarian_and_a_german_contract_is_rejected():
     v = assess_link(BG_MOD, DB_NETZ_MOD)
-    assert v.status == REJECT and not v.linkable
+    assert v.status == REJECT
+    assert not v.linkable
     assert "BGR is not DEU" in v.reason
 
 
@@ -31,7 +32,8 @@ def test_same_buyer_is_enough_even_when_the_contractor_changed():
 def test_one_authority_under_two_ids_is_carried_by_the_contractor():
     mod = dict(DB_NETZ_MOD, buyer_ids=["db-netz-duplicate"], title="Nachtrag 7")
     v = assess_link(mod, DB_NETZ_MOD)
-    assert v.status == OK and v.signals == ("winner",)
+    assert v.status == OK
+    assert v.signals == ("winner",)
 
 
 def test_a_renamed_contractor_is_matched_by_name():
@@ -66,7 +68,8 @@ def test_nothing_in_common_in_one_country_links_but_is_marked():
              "winner_names": ["BIEGE S21, PFA 1.1"],
              "title": "S21, PFA 1.1 Rohbau Los 3"}
     v = assess_link(mod, award)
-    assert v.status == DOUBTFUL and v.linkable
+    assert v.status == DOUBTFUL
+    assert v.linkable
 
 
 def test_the_same_procedure_outranks_everything():
@@ -100,7 +103,8 @@ def test_a_number_that_matches_by_its_zeros_only_needs_something_in_common():
               "country": "CZE", "winner_names": ["Moore Advisory CZ s.r.o."],
               "ted_publication_number": "011737-2023"}
     verdict = assess_link(road, advice)
-    assert verdict.status == REJECT and "leading zeros" in verdict.reason
+    assert verdict.status == REJECT
+    assert "leading zeros" in verdict.reason
     assert assess_link(road, {**advice, "title": road["title"]}).status == OK
     # written as published, or named by its id as well: judged as ever
     assert assess_link({**road, "modifies_publication_number": "011737-2023"},

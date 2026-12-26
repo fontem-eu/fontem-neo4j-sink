@@ -94,12 +94,15 @@ def test_a_petition_reads_in_every_language_the_register_publishes(sink, neo4j):
     _uri, driver = neo4j
     sink.handle([_upsert_petition()])
     n = _petition(driver)
-    assert n["objectives"] == OBJECTIVES and len(n["objectives"]) > 500
-    assert n["title_lang"] == "en" and n["title_fr"] == "Videogames (fr)"
+    assert n["objectives"] == OBJECTIVES
+    assert len(n["objectives"]) > 500
+    assert n["title_lang"] == "en"
+    assert n["title_fr"] == "Videogames (fr)"
     assert all(n[f"objectives_{code}"].startswith(f"{code}: ") for code in EU)
     assert n["annex_text_de"] == "Annex de"
     assert n["supporter_counts"] == [229472, 95817]
-    assert n["total_supporters"] == 0 and n["partially_registered"] is False
+    assert n["total_supporters"] == 0
+    assert n["partially_registered"] is False
 
 
 def test_a_language_the_register_withdraws_is_gone_and_an_older_producer_leaves_them(sink, neo4j):
@@ -108,7 +111,9 @@ def test_a_language_the_register_withdraws_is_gone_and_an_older_producer_leaves_
     fewer = {code: {"title": f"Videogames ({code})", "objectives": "x"} for code in ("en", "fr")}
     sink.handle([_upsert_petition(versions=fewer)])
     n = _petition(driver)
-    assert n["title_fr"] == "Videogames (fr)" and "title_de" not in n and "annex_text_en" not in n
+    assert n["title_fr"] == "Videogames (fr)"
+    assert "title_de" not in n
+    assert "annex_text_en" not in n
     legacy = _upsert_petition()
     del legacy.payload["versions"]                       # a producer from before versions
     sink.handle([legacy])
@@ -131,7 +136,8 @@ def test_a_summary_lands_on_the_objectives_it_summarises_and_nowhere_else(sink, 
     sink.handle([_upsert_petition(), _summary()])        # same batch: the petition first
     n = _petition(driver)
     assert n["objectives_summary_fr"].startswith("Demande")
-    assert n["objectives_summary_lang"] == "en" and n["objectives_summarized_from"] == OBJECTIVES
+    assert n["objectives_summary_lang"] == "en"
+    assert n["objectives_summarized_from"] == OBJECTIVES
     sink.handle([_summary(objectives="The objectives as they read last year.",
                           en="A summary of text the petition no longer has.")])
     assert _petition(driver)["objectives_summary_en"].startswith("Asks the EU")
@@ -171,7 +177,8 @@ def test_a_registrants_goals_read_in_another_language_with_where_they_came_from(
     n = _lobbyist(driver)
     assert n["detail_goals"] == GOALS
     assert n["detail_goals_en"] == "Representing German brewers."
-    assert n["detail_goals_lang"] == "de" and n["detail_goals_lang_origin"] == "detected"
+    assert n["detail_goals_lang"] == "de"
+    assert n["detail_goals_lang_origin"] == "detected"
     assert n["detail_goals_lang_detected_by"] == "nebius:deepseek-ai/DeepSeek-V4-Flash-0731"
     assert n["detail_goals_translated_from"] == GOALS
     assert n["detail_goals_summary_de"] == "Vertritt deutsche Brauer."
@@ -195,4 +202,5 @@ def test_a_field_that_cannot_name_a_property_is_skipped(sink, neo4j):
                  _goals_event("TranslateDisclosureText", field="goals} SET n.x = 1 //",
                               en="Injected?")])
     n = _lobbyist(driver)
-    assert "x" not in n and not any(k.endswith("_en") for k in n)
+    assert "x" not in n
+    assert not any(k.endswith("_en") for k in n)

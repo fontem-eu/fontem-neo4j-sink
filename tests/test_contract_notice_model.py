@@ -574,7 +574,8 @@ def test_unwind_merge_clears_stub_on_real_arrival():
     sink, calls = _make_sink_with_mock_driver()
     sink.handle([_contract_event(_new_model_payload())])
     node_calls = [q for q, _ in calls if "MERGE (n:" in q]
-    assert node_calls and all("REMOVE n._stub" in q for q in node_calls)
+    assert node_calls
+    assert all("REMOVE n._stub" in q for q in node_calls)
 
 
 def test_explicit_null_current_value_falls_back_to_value_eur():
@@ -659,7 +660,8 @@ def test_chain_cypher_resolves_back_links_by_indexed_seeks_not_or():
             "[ltrim(n.modifies_publication_number, '0')" in link)
     assert " OR " not in link
     # resolving a back-link writes nothing: only judged links are merged
-    assert "MERGE" not in link and "SET" not in link
+    assert "MERGE" not in link
+    assert "SET" not in link
     assert chain_mod.CHAIN_LINK_CYPHER.startswith("UNWIND $links AS l ")
     adopt = chain_mod.CHAIN_ADOPT_CYPHER
     # the root's entity is the one under its currently stamped key
@@ -707,7 +709,8 @@ def test_versioned_notice_is_guarded_by_its_version():
     assert notice.guard_prop == "notice_version"
     assert notice.set_props["notice_version"] == "02"
     assert notice.clear_props is None
-    assert "value_eur" in notice.set_props and notice.set_props["value_eur"] is None
+    assert "value_eur" in notice.set_props
+    assert notice.set_props["value_eur"] is None
     assert notice.extra_relationships[0][0] == "NOTICE_OF"
 
 

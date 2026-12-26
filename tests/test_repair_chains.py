@@ -167,7 +167,8 @@ def test_differently_keyed_notices_that_are_linked_are_one_contract(sink, neo4j)
     sink.handle(_events(legacy, eforms_mod))
     assert list(_state(driver)["entities"]) == ["549184-2020"]
     plan = Repairer(sink, log).plan("549184-2020")
-    assert len(plan.groups) == 2 and len(plan.contracts) == 1
+    assert len(plan.groups) == 2
+    assert len(plan.contracts) == 1
     assert not plan.changes_anything
 
 
@@ -257,7 +258,8 @@ def test_an_entity_keyed_by_nothing_is_rebuilt_and_its_notices_go_home(sink, neo
     assert sorted(repairer.dual_homed()) == ["P1", "uuid-A"]
     assert not repairer.plan("P1").changes_anything
     plan = repairer.plan("uuid-A")
-    assert plan.stale_key and plan.changes_anything
+    assert plan.stale_key
+    assert plan.changes_anything
 
     repairer.rebuild(plan)
     state = _state(driver)
@@ -356,7 +358,9 @@ def test_a_key_held_by_two_nodes_is_rebuilt_as_one(sink, neo4j):
         repairer = Repairer(sink, log)
         assert repairer.duplicate_keys() == ["P1"]
         plan = repairer.plan("P1")
-        assert plan.twins == 2 and plan.changes_anything and list(plan.payloads) == ["A"]
+        assert plan.twins == 2
+        assert plan.changes_anything
+        assert list(plan.payloads) == ["A"]
         repairer.rebuild(plan)
         assert repairer.duplicate_keys() == []
         state = _state(driver)

@@ -117,10 +117,13 @@ BG_MOD = {"ted_notice_id": "BG-M", "ted_publication_number": "81781-2024",
 
 def test_facts_reads_winners_only_and_keeps_unknown_empty():
     f = facts(DE_MOD)
-    assert f["buyer_ids"] == ["db-netz"] and f["winner_ids"] == ["glass"]
+    assert f["buyer_ids"] == ["db-netz"]
+    assert f["winner_ids"] == ["glass"]
     assert f["winner_names"] == ["Glass Ingenieurbau GmbH"]
     bare = facts({"ted_notice_id": "X"})
-    assert not bare["buyer_ids"] and not bare["winner_ids"] and bare["title"] is None
+    assert not bare["buyer_ids"]
+    assert not bare["winner_ids"]
+    assert bare["title"] is None
 
 
 def test_own_key_prefers_procedure_then_publication_number_then_notice_id():
@@ -142,7 +145,8 @@ def test_the_newest_whole_notice_wins_over_a_later_value_patch():
              "is_current": False, "current_value": None})
     repairer, _ = _repairer(log, [], [])
     seq, payload = repairer.whole_notice("DE-M")
-    assert seq == 1 and payload["title"] == DE_MOD["title"]
+    assert seq == 1
+    assert payload["title"] == DE_MOD["title"]
     assert repairer.whole_notice("never-seen") is None
 
 
@@ -223,7 +227,8 @@ def test_plan_separates_the_stranger_and_explains_itself():
     assert sorted(sorted(c) for c in plan.contracts) == [["BG-M"], ["DE-A", "DE-M"]]
     assert plan.changes_anything
     text = plan.describe()
-    assert "refuse BG-M -> DE-M" in text and "BGR is not DEU" in text
+    assert "refuse BG-M -> DE-M" in text
+    assert "BGR is not DEU" in text
     assert "contract of 2 notices [DEU]" in text
     sink.handle.assert_not_called()                  # planning never writes
 
@@ -235,7 +240,8 @@ def test_a_refused_link_the_graph_no_longer_acts_on_needs_no_repair():
     repairer, _ = _repairer(log, ["BG-M"], [
         {"m": "BG-M", "target": "DE-M", "linked": False}])
     plan = repairer.plan("BGPROC")
-    assert len(plan.refused) == 1 and not plan.changes_anything
+    assert len(plan.refused) == 1
+    assert not plan.changes_anything
     assert "(already unlinked)" in plan.describe()
     assert "nothing to rebuild" in plan.describe()
 
@@ -250,8 +256,11 @@ def test_a_stray_link_alone_is_not_a_reason_to_rebuild():
     repairer, _ = _repairer(log, ["DE-A", "DE-M"], [
         {"m": "DE-M", "target": "DE-A", "linked": True}], stray=2)
     plan = repairer.plan("375716-2020")
-    assert len(plan.contracts) == 1 and not plan.refused and not plan.stale_key
-    assert plan.stray == 2 and not plan.changes_anything
+    assert len(plan.contracts) == 1
+    assert not plan.refused
+    assert not plan.stale_key
+    assert plan.stray == 2
+    assert not plan.changes_anything
     assert "2 MODIFIES edge(s) no back-link names" in plan.describe()
 
 
@@ -265,7 +274,8 @@ def test_an_entity_no_notice_is_keyed_by_is_rebuilt():
     repairer, _ = _repairer(log, ["BG-A", "BG-M"], [])
     plan = repairer.plan("uuid-of-BG-A")
     assert plan.groups == {"BGPROC": ["BG-A", "BG-M"]}
-    assert plan.stale_key and plan.changes_anything
+    assert plan.stale_key
+    assert plan.changes_anything
     assert "no notice is keyed uuid-of-BG-A" in plan.describe()
     assert not repairer.plan("BGPROC").stale_key
 
@@ -300,7 +310,8 @@ def test_a_legacy_modification_with_a_refused_back_link_is_rekeyed():
     assert plan.rekeyed == {"CZ-M": "222-2022"}
     assert plan.payloads["CZ-M"]["contract_key"] == "222-2022"
     assert log.rows[IRI.format("CZ-M")][0][1]["contract_key"] == "111-2021"  # log untouched
-    assert plan.changes_anything and "re-key CZ-M" in plan.describe()
+    assert plan.changes_anything
+    assert "re-key CZ-M" in plan.describe()
 
 
 def test_a_notice_with_no_whole_event_blocks_the_rebuild():
@@ -308,7 +319,8 @@ def test_a_notice_with_no_whole_event_blocks_the_rebuild():
     log.add(DE_MOD)
     repairer, sink = _repairer(log, ["DE-A", "DE-M"], [])
     plan = repairer.plan("375716-2020")
-    assert plan.missing == ["DE-A"] and "NOT REBUILDABLE" in plan.describe()
+    assert plan.missing == ["DE-A"]
+    assert "NOT REBUILDABLE" in plan.describe()
     with pytest.raises(SystemExit, match="cannot be replayed"):
         repairer.rebuild(plan)
     sink.handle.assert_not_called()
@@ -322,7 +334,8 @@ def test_an_absurdly_large_entity_is_refused():
 
 
 def test_empty_plan_has_no_contracts():
-    assert Plan("k").contracts == [] and not Plan("k").changes_anything
+    assert Plan("k").contracts == []
+    assert not Plan("k").changes_anything
 
 
 # ── command line ──────────────────────────────────────────────────
@@ -378,7 +391,8 @@ def test_scan_lists_only_entities_that_need_repair(monkeypatch, capsys):
     _cli(monkeypatch, {"K": _broken(), "H": healthy}, suspects=["K", "H"])
     assert repair_chains.main(["scan"]) == 0
     out = capsys.readouterr().out
-    assert "entity K" in out and "entity H" not in out
+    assert "entity K" in out
+    assert "entity H" not in out
     assert "1 of 2 entities need repair" in out
 
 
@@ -422,7 +436,9 @@ def test_unlink_rebuilds_only_what_the_edges_alone_held_together(monkeypatch, ca
     assert repair_chains.main(["unlink", "--stray", "--apply"]) == 1   # M is stuck
     assert [c.args[0].key for c in repairer.rebuild.call_args_list] == ["K"]
     out = capsys.readouterr().out
-    assert "entity K" in out and "NOT REBUILDABLE" in out and "entity H" not in out
+    assert "entity K" in out
+    assert "NOT REBUILDABLE" in out
+    assert "entity H" not in out
     assert "3 entities rolled up, 1 rebuilt, 1 left" in out
 
 
@@ -452,13 +468,15 @@ def test_readopt_counts_without_apply_and_readopts_with_it(monkeypatch, capsys):
     assert repair_chains.main(["readopt", "--dual-homed", "--apply"]) == 0
     repairer.readopt.assert_called_once_with(["x", "y"])
     out = capsys.readouterr().out
-    assert "2 notices hang off more than one entity" in out and "0 still do" in out
+    assert "2 notices hang off more than one entity" in out
+    assert "0 still do" in out
 
 
 def test_duplicate_keys_rebuild_the_keys_held_twice(monkeypatch, capsys):
     twinned = Plan("T", payloads={"a": {"contract_key": "T", "ted_notice_id": "a"}},
                    twins=2)
-    assert twinned.changes_anything and "2 :Contract nodes hold this key" in twinned.describe()
+    assert twinned.changes_anything
+    assert "2 :Contract nodes hold this key" in twinned.describe()
     repairer = _cli(monkeypatch, {"T": twinned}, dupes=["T"])
     assert repair_chains.main(["rebuild", "--duplicate-keys", "--apply"]) == 0
     assert [c.args[0].key for c in repairer.rebuild.call_args_list] == ["T"]

@@ -89,7 +89,8 @@ def test_a_commissioner_represents_no_country():
         "person_id": "101463", "name": "Johannes Hahn", "is_member": False,
         "role": "Member of the Commission"})
     assert write.set_props["role"] == "Member of the Commission"
-    assert write.set_props["group"] is None and write.set_props["party_name"] is None
+    assert write.set_props["group"] is None
+    assert write.set_props["party_name"] is None
     assert write.extra_relationships is None
 
 
@@ -106,9 +107,11 @@ def test_a_revision_clears_what_it_no_longer_has():
     """SET n += props removes a property given as null."""
     revised = {k: v for k, v in SPEECH.items() if k not in ("text_en", "text_en_origin")}
     props = RENDERERS["UpsertSpeech"](revised).set_props
-    assert props["text_en"] is None and props["text_en_origin"] is None
+    assert props["text_en"] is None
+    assert props["text_en_origin"] is None
     titles = RENDERERS["UpsertLegislativeProcedure"](VIOLENCE_AGAINST_WOMEN).set_props
-    assert titles["title_en"].startswith("Combating") and titles["title_fr"] is None
+    assert titles["title_en"].startswith("Combating")
+    assert titles["title_fr"] is None
 
 
 def test_a_procedure_links_the_law_it_produced_without_inventing_one():

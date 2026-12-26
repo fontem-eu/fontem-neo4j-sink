@@ -23,7 +23,8 @@ def test_the_translation_set_is_replaced_whole():
     props = w.set_props["props"]
     assert {k for k in props if k.startswith("title_") and len(k) == 8} == {
         f"title_{c}" for c in translations.EU_LANGS}
-    assert props["title_en"] == "Construction works" and props["title_pl"] is None
+    assert props["title_en"] == "Construction works"
+    assert props["title_pl"] is None
     assert props["title_translated_from"] == "Roboty budowlane"
     assert "title_lang" not in props
 

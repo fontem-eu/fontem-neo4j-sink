@@ -42,7 +42,8 @@ def test_armed_conflict_is_keyed_by_ucdp_id_with_episodes_as_lists():
     assert w.set_props["episode_starts"] == ["2004-08-19", "2008-08-12"]
     assert w.set_props["episode_ends"] == ["2004-10-12", "2008-11-09"]
     assert w.set_props["episode_end_precisions"] == [0, 0]   # no nulls in a list
-    assert "episodes" not in w.set_props and "participants" not in w.set_props
+    assert "episodes" not in w.set_props
+    assert "participants" not in w.set_props
     assert Neo4jSink._key_field("ArmedConflict") == "conflict_id"
 
 
@@ -80,7 +81,8 @@ def test_territorial_change_links_the_states_that_have_iso_codes():
         "independence": False, "military_conflict": True, "version": "6"})
     assert w.label == "TerritorialChange"
     assert w.primary_key == {"change_id": 890}
-    assert w.set_props["procedure"] == 1 and w.set_props["independence"] is False
+    assert w.set_props["procedure"] == 1
+    assert w.set_props["independence"] is False
     base = "http://data.fontem.eu/id/Country"
     assert w.extra_relationships == [
         ("GAINED_BY", f"{base}/RUS", {"_direction": "from_source"}),

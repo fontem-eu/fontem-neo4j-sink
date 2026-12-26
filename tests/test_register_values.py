@@ -52,7 +52,8 @@ def test_a_batch_with_notices_restates_their_contracts_after_the_chains():
     notice = CypherWrite(label="Notice", primary_key={"ted_notice_id": "1-2024"}, set_props={})
     assert register_values.restate_for_notices(driver, [notice, _register("base-pt:1")]) == 1
     call = driver.session.return_value.__enter__.return_value.run.call_args
-    assert call.kwargs["ids"] == ["1-2024"] and "COVERED_BY" in call.args[0]
+    assert call.kwargs["ids"] == ["1-2024"]
+    assert "COVERED_BY" in call.args[0]
     driver.reset_mock()
     assert register_values.restate_for_notices(driver, [_register("base-pt:1")]) == 0
     driver.session.assert_not_called()

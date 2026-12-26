@@ -35,7 +35,8 @@ def test_a_winner_the_notice_now_withholds_loses_the_contract(sink, neo4j):
     assert _winners(driver) == []
     with driver.session() as s:
         n = s.run("MATCH (n:Notice {ted_notice_id: 'n-1'}) RETURN n").single()["n"]
-    assert n.get("winner_ids") is None and n["parties_known"] is True
+    assert n.get("winner_ids") is None
+    assert n["parties_known"] is True
     assert n["suppliers_withheld_names"] == ["xxx"]
 
 

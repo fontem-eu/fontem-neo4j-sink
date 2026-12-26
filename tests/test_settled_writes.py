@@ -28,4 +28,5 @@ def test_a_write_without_always_props_is_unchanged():
 def test_the_rendered_write_is_left_as_rendered():
     write = _write()
     settled(write)
-    assert write.set_props == {"title": "x"} and write.always_props == {"is_current": True}
+    assert write.set_props == {"title": "x"}
+    assert write.always_props == {"is_current": True}

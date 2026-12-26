@@ -41,7 +41,8 @@ def test_a_retired_copy_restates_the_contracts_it_covered():
     driver, tx = _driver(1, ["ted-2", "ted-1", "ted-2"])
     assert retire_register.apply_retirements(driver, [_retire()]) == 1
     first, second = tx.run.call_args_list
-    assert "c.source = row.source" in first.args[0] and "DETACH DELETE c" in first.args[0]
+    assert "c.source = row.source" in first.args[0]
+    assert "DETACH DELETE c" in first.args[0]
     assert first.kwargs["rows"] == [{"key": KEY, "source": "decp-fr", "kept": KEPT}]
     assert second.kwargs["keys"] == ["ted-1", "ted-2"]
 
@@ -76,8 +77,10 @@ def test_decp_fields_reach_the_contract_and_the_company():
         "source": "decp-fr", "source_id": "a", "contract_key": KEY, "value_eur": 10.0,
         "source_ids": ["a", "a00"], "source_feeds": ["pes_marche_2024"],
         "price_form": "Unitaire", "is_innovative": False, "advance_rate": 0.05})
-    assert w.set_props["source_ids"] == ["a", "a00"] and w.set_props["is_innovative"] is False
-    assert w.set_props["advance_rate"] == 0.05 and w.set_props["current_value"] == 10.0
+    assert w.set_props["source_ids"] == ["a", "a00"]
+    assert w.set_props["is_innovative"] is False
+    assert w.set_props["advance_rate"] == 0.05
+    assert w.set_props["current_value"] == 10.0
     c = RENDERERS["UpsertCompany"]({"gmr_id": "g", "activity_code": "43.99C",
                                     "size_category": "PME"})
     assert c.set_props == {"activity_code": "43.99C", "size_category": "PME"}
@@ -93,7 +96,8 @@ def test_a_registers_capital_and_strike_off_reach_the_company():
 def test_a_fact_the_register_withdraws_leaves_the_company():
     """An explicit null clears; a company sent without the key keeps it."""
     write = RENDERERS["UpsertCompany"]({"gmr_id": "g", "name": "Alpha", "struck_off_date": None})
-    assert write.clear_props == ["struck_off_date"] and write.set_props == {"name": "Alpha"}
+    assert write.clear_props == ["struck_off_date"]
+    assert write.set_props == {"name": "Alpha"}
     assert RENDERERS["UpsertCompany"]({"gmr_id": "g", "name": "Alpha"}).clear_props is None
 
 

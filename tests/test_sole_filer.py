@@ -60,7 +60,8 @@ def test_a_sole_edge_takes_the_others_of_its_type_away():
         "Disclosure", {"system": INFOFIN, "disclosure_id": "141/1"}, "FILED_BY",
         f"http://data.fontem.eu/id/Company/{ATLAND}", {"_sole": True})
     query = " ".join(q for q, _ in calls)
-    assert "MERGE" in query and "DELETE" in query
+    assert "MERGE" in query
+    assert "DELETE" in query
     assert all("_sole" not in str(params) for _, params in calls)
 
 

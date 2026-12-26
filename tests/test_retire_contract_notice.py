@@ -73,14 +73,16 @@ def test_retiring_the_reference_leaves_the_publication_number(sink, neo4j):
                  _ev("UpsertContract", _award(PUB, PUB, ted_publication_number=PUB), 2)])
     before = _graph(driver)
     assert before["contracts"] == sorted([OJS, PUB])
-    assert before["awarded"] == 2 and before["awarded_to"] == 2
+    assert before["awarded"] == 2
+    assert before["awarded_to"] == 2
 
     sink.handle([_retire(OJS, PUB, 3)])
 
     after = _graph(driver)
     assert after["notices"] == [PUB]
     assert after["contracts"] == [PUB]
-    assert after["awarded"] == 1 and after["awarded_to"] == 1
+    assert after["awarded"] == 1
+    assert after["awarded_to"] == 1
     assert after["parties"] == before["parties"]  # buyer and supplier stay
 
 
@@ -137,11 +139,13 @@ def test_a_bare_contract_without_its_notice_goes_too(sink, neo4j):
                       "RETURN c.contract_key AS key, "
                       "COUNT { (:Notice)-[:NOTICE_OF]->(c) } AS notices",
                       nid=OJS).single()
-    assert shape is not None and shape["notices"] == 0  # the shape replay builds
+    assert shape is not None
+    assert shape["notices"] == 0  # the shape replay builds
     sink.handle([_retire(OJS, PUB, 3)])
     after = _graph(driver)
     assert after["contracts"] == [PUB]
-    assert after["awarded"] == 1 and after["awarded_to"] == 1
+    assert after["awarded"] == 1
+    assert after["awarded_to"] == 1
 
 
 @needs_docker
@@ -165,7 +169,8 @@ def test_a_contract_is_put_together_again_from_the_notice_it_keeps(sink, neo4j):
             "[(c)-[:AWARDED_TO]->(w) | w.gmr_id] AS winners")
     with driver.session() as s:
         before = s.run(seen, key=PUB).single().data()
-    assert before["current"] == "92074-2023" and sorted(before["winners"]) == ["co-1", "co-2"]
+    assert before["current"] == "92074-2023"
+    assert sorted(before["winners"]) == ["co-1", "co-2"]
 
     retire = _retire("92074-2023", "092074-2023", 4)
     sink.handle([retire])

@@ -130,7 +130,8 @@ def _unlink(ticker, venue, company=BOUYGUES):
 def test_an_unlink_is_sent_as_the_removal_of_one_companys_edge(sink):
     sink._apply_batch([_unlink("B9Y", "GR")])
     (cypher, params), = sink._driver.runs
-    assert "DELETE r" in cypher and "SET l.active = false" in cypher
+    assert "DELETE r" in cypher
+    assert "SET l.active = false" in cypher
     assert params["rows"] == [{"ticker": "B9Y", "venue": "GR", "company_gmr_id": BOUYGUES}]
 
 

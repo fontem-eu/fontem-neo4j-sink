@@ -80,7 +80,8 @@ def test_keyed_by_framework_id_with_the_scalar_props():
     }
     # suppliers are edges, never a list-of-maps prop
     assert "suppliers" not in w.set_props
-    assert w.guard_prop is None and w.clear_props is None
+    assert w.guard_prop is None
+    assert w.clear_props is None
 
 
 def test_established_edge_runs_from_the_authority():

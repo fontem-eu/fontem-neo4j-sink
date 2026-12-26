@@ -40,7 +40,8 @@ def test_a_cleaned_notice_states_its_winners_and_clears_the_ones_it_dropped():
 def test_on_a_versioned_notice_the_clear_is_a_null_under_the_guard():
     notice = render_upsert_contract(_cleaned_placeholder(notice_version="02"))[0]
     assert notice.guard_prop == "notice_version"
-    assert notice.set_props["winner_ids"] is None and notice.set_props["winner_names"] is None
+    assert notice.set_props["winner_ids"] is None
+    assert notice.set_props["winner_names"] is None
 
 
 def test_a_cleaned_notice_that_names_its_winner_keeps_it():

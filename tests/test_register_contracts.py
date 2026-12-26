@@ -27,9 +27,11 @@ def test_one_contract_entity_keyed_by_its_register_key():
     assert write.label == "Contract"
     assert write.primary_key == {"contract_key": "base-pt:11486932"}
     props = write.set_props
-    assert props["source"] == "base-pt" and props["source_id"] == "11486932"
+    assert props["source"] == "base-pt"
+    assert props["source_id"] == "11486932"
     assert props["source_procedure_id"] == "7256/2025"
-    assert props["signed_date"] == "2025-06-05" and props["base_price_eur"] == 250000.0
+    assert props["signed_date"] == "2025-06-05"
+    assert props["base_price_eur"] == 250000.0
     assert props["current_value"] == 236343.29
     assert write.always_props == {"is_current": True, "award_value": 236343.29}
     assert "ted_notice_id" not in props
@@ -51,4 +53,5 @@ def test_a_ted_payload_with_source_ted_takes_the_notice_path():
     payload = {"source": "ted", "ted_notice_id": "uuid-1", "contract_key": "proc:P-1",
                "notice_kind": "award", "title": "x", "publication_date": "2026-03-01"}
     rendered = render_upsert_contract(payload)
-    assert isinstance(rendered, list) and rendered[0].label == "Notice"
+    assert isinstance(rendered, list)
+    assert rendered[0].label == "Notice"

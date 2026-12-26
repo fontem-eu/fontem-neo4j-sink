@@ -89,7 +89,8 @@ def test_edge_retractions_group_by_shape_and_count_what_went(caplog):
     assert removed == 2                      # one per group: Company→Company, Person→Company
     assert len(calls) == 2
     assert calls[0][1] == [{"ak": "x", "bk": "b", "ds": AMF}, {"ak": "y", "bk": "b", "ds": AMF}]
-    assert "-[r:OWNS]->" in calls[0][0] and "WHERE r.source_dataset = row.ds" in calls[0][0]
+    assert "-[r:OWNS]->" in calls[0][0]
+    assert "WHERE r.source_dataset = row.ds" in calls[0][0]
     assert "1 of 3 edges not removed" in caplog.text
 
 
