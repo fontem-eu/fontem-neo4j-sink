@@ -48,6 +48,14 @@ def test_an_info_financiere_unit_has_one_filer():
          {"_direction": "from_source", "_sole": True})]
 
 
+def test_a_lobbying_entry_has_one_filer():
+    """Its registrant's own record: the company the old loader matched by name
+    goes when the entry moves under the record."""
+    w = render_upsert_disclosure({"system": "eu-lobbying", "disclosure_id": "763743132433-49",
+                                  "company_gmr_id": "84ee98a1-87b9-58f5-b993-9c133101553e"})
+    assert w.extra_relationships[0][2]["_sole"] is True
+
+
 def test_other_systems_may_name_several_filers():
     w = render_upsert_disclosure({"system": "eu-cohesion", "disclosure_id": "p1",
                                   "company_gmr_id": ATLAND})

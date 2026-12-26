@@ -3,14 +3,18 @@ company, and a corrected issuer link must move the FILED_BY edge, not add a
 second one (fontem-api, 2026-12-25: 323 Atland units filed by its subsidiary
 SCI Foncière Atland Stains, whose LEI DILA's index gave them).
 
+The EU Transparency Register files each entry under its registrant's own
+record (fontem-api, 2026-12-26), where it used to file it under a company of
+the registrant's name: the move must take the old edge away.
+
 Systems whose disclosures name several companies (a cohesion project's
-beneficiaries, a lobbying entry's organisations) keep every edge.
+beneficiaries) keep every edge.
 """
 from __future__ import annotations
 
 #: Systems whose disclosures have one filer: the company the latest upsert
 #: names replaces any other.
-SOLE_FILER_SYSTEMS = frozenset({"fr-info-financiere"})
+SOLE_FILER_SYSTEMS = frozenset({"fr-info-financiere", "eu-lobbying"})
 
 
 def drop_others(rel_type: str, sole: bool) -> str:
