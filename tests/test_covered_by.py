@@ -41,4 +41,5 @@ def test_other_edges_stamp_nothing():
     sink._flush_typed_relationships([_write(
         "parentOf", "http://data.fontem.eu/id/Company/p", "http://data.fontem.eu/id/Company/c")])
     q = next(c[0] for c in calls if "PARENT_OF" in c[0])
-    assert "covered" not in q and "register_value" not in q
+    assert "covered" not in q
+    assert "register_value" not in q

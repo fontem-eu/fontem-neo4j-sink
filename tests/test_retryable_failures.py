@@ -20,7 +20,7 @@ def _sink(monkeypatch):
     monkeypatch.setenv("NEO4J_PASSWORD", "secret")
     from neo4j_sink.sink import Neo4jSink
 
-    with patch("neo4j_sink.sink.EventConsumer.__init__", lambda self, *a, **k: None), \
+    with patch("neo4j_sink.sink.EventConsumer.__init__", return_value=None), \
          patch("neo4j_sink.sink.GraphDatabase.driver", return_value=MagicMock()):
         return Neo4jSink()
 

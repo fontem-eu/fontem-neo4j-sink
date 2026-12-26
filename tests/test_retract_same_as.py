@@ -93,7 +93,8 @@ def test_assert_same_as_does_not_create_missing_endpoints():
     sink._apply_same_as(w)  # pylint: disable=protected-access
     cypher = session.run.call_args[0][0]
     assert cypher.startswith("MATCH")
-    assert "MERGE (a:" not in cypher and "MERGE (b:" not in cypher
+    assert "MERGE (a:" not in cypher
+    assert "MERGE (b:" not in cypher
 
 
 def test_assert_same_as_skips_a_self_reference():
@@ -133,8 +134,10 @@ def test_a_company_and_an_authority_can_be_one_body():
     sink._apply_same_as(w)  # pylint: disable=protected-access
     cypher = session.run.call_args[0][0]
     kwargs = session.run.call_args[1]
-    assert "(a:Authority)" in cypher and "a.authority_id = $ak" in cypher
-    assert "(b:Company" in cypher and "b.gmr_id = $bk" in cypher
+    assert "(a:Authority)" in cypher
+    assert "a.authority_id = $ak" in cypher
+    assert "(b:Company" in cypher
+    assert "b.gmr_id = $bk" in cypher
     assert kwargs["ak"] == "bbbb"
     assert "MERGE (a)-[r:SAME_AS]->(b)" in cypher
 
@@ -147,7 +150,8 @@ def test_a_company_authority_retraction_lands():
     })
     sink._apply_not_same_as(w)  # pylint: disable=protected-access
     cypher = session.run.call_args[0][0]
-    assert "a.gmr_id = $ak" in cypher and "b.authority_id = $bk" in cypher
+    assert "a.gmr_id = $ak" in cypher
+    assert "b.authority_id = $bk" in cypher
     assert "(a)-[s:SAME_AS]-(b) DELETE s" in cypher
 
 

@@ -54,7 +54,8 @@ def _withheld(reason, **over):
 def test_a_withheld_price_takes_every_figure_derived_from_it():
     write = render_upsert_contract(_withheld("concession_negative"))
     assert {"value_eur", "current_value", "award_value"} <= set(write.clear_props)
-    assert "current_value" not in write.set_props and "award_value" not in write.always_props
+    assert "current_value" not in write.set_props
+    assert "award_value" not in write.always_props
     assert write.set_props["value_quarantine_reason"] == "concession_negative"
     # A published 0 says nothing about the estimate: that stays.
     zero = render_upsert_contract(_withheld("zero_value", estimated_value_eur=5000.0))
@@ -100,7 +101,8 @@ def test_only_register_contracts_have_their_party_edges_reset():
     assert register_edges.clear(driver, writes) == 1
     query = driver.session.return_value.__enter__.return_value.run.call_args
     assert "AWARDED_TO|BID_ON|INVITED_TO|SUBCONTRACTOR_ON" in query.args[0]
-    assert "COVERED_BY" not in query.args[0] and query.kwargs["keys"] == ["base-pt:1"]
+    assert "COVERED_BY" not in query.args[0]
+    assert query.kwargs["keys"] == ["base-pt:1"]
 
 
 def test_a_batch_without_register_contracts_runs_nothing():

@@ -32,7 +32,8 @@ def test_a_catalogue_entry_is_the_whole_record_so_a_dropped_field_clears():
     # The catalogue re-emits every entry whole: an issue or note it no longer
     # gives (the source got loaded) must not linger on the node.
     w = render_upsert_data_source({k: SOURCE[k] for k in ("source_id", "name", "scope", "status")})
-    assert w.set_props["issue"] is None and w.set_props["status_note"] is None
+    assert w.set_props["issue"] is None
+    assert w.set_props["status_note"] is None
     assert set(w.set_props) == set(DATA_SOURCE_FIELDS)
 
 

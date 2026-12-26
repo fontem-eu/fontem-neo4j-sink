@@ -30,7 +30,8 @@ def test_node_merge_cyphers_clear_stub():
                Neo4jSink._COMPANY_REFRESH_FUND_CYPHER,
                Neo4jSink._COMPANY_MERGE_NON_FUND_CYPHER,
                Neo4jSink._COMPANY_REVERT_CYPHER):
-        assert "REMOVE" in cy and "._stub" in cy, cy[:60]
+        assert "REMOVE" in cy, cy[:60]
+        assert "._stub" in cy, cy[:60]
 
 
 def test_typed_relationship_stubs_both_endpoints():

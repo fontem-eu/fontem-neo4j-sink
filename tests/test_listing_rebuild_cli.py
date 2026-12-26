@@ -85,7 +85,7 @@ def _sink(monkeypatch):
     monkeypatch.setenv("NEO4J_URI", "bolt://neo4j.test:7687")
     monkeypatch.setenv("NEO4J_PASSWORD", "secret")
     from neo4j_sink.sink import Neo4jSink
-    with patch("neo4j_sink.sink.EventConsumer.__init__", lambda self, *a, **k: None), \
+    with patch("neo4j_sink.sink.EventConsumer.__init__", return_value=None), \
          patch("neo4j_sink.sink.GraphDatabase.driver", return_value=_Driver()):
         return Neo4jSink()
 
@@ -130,7 +130,8 @@ def _unlink(ticker, venue, company=BOUYGUES):
 def test_an_unlink_is_sent_as_the_removal_of_one_companys_edge(sink):
     sink._apply_batch([_unlink("B9Y", "GR")])
     (cypher, params), = sink._driver.runs
-    assert "DELETE r" in cypher and "SET l.active = false" in cypher
+    assert "DELETE r" in cypher
+    assert "SET l.active = false" in cypher
     assert params["rows"] == [{"ticker": "B9Y", "venue": "GR", "company_gmr_id": BOUYGUES}]
 
 

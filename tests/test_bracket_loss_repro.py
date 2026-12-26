@@ -319,7 +319,8 @@ def test_apply_one_no_extra_labels_is_plain_merge():
         set_props={"name": "Acme"},
     )
     sink._apply_one(w)  # pylint: disable=protected-access
-    assert calls and all("Lobbyist" not in q for q, _ in calls)
+    assert calls
+    assert all("Lobbyist" not in q for q, _ in calls)
 
 
 def test_flush_bracket_applies_common_labels():
@@ -416,8 +417,10 @@ def test_directional_edges_keep_orientation_when_batched():
     rel_queries = [c[0] for c in calls if "-[r:" in c[0]]
     awarded = [q for q in rel_queries if "[r:AWARDED]" in q]
     awarded_to = [q for q in rel_queries if "[r:AWARDED_TO]" in q]
-    assert awarded and "MERGE (t)-[r:AWARDED]->(s)" in awarded[0]
-    assert awarded_to and "MERGE (s)-[r:AWARDED_TO]->(t)" in awarded_to[0]
+    assert awarded
+    assert "MERGE (t)-[r:AWARDED]->(s)" in awarded[0]
+    assert awarded_to
+    assert "MERGE (s)-[r:AWARDED_TO]->(t)" in awarded_to[0]
 
 
 

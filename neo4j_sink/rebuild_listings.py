@@ -131,12 +131,10 @@ def read_events(dsn: str, fetch: int = 10_000) -> Iterator[tuple[str, dict]]:
     order, through a server-side cursor so the log is never held in memory
     at once."""
     import psycopg  # pylint: disable=import-outside-toplevel
-    with psycopg.connect(dsn) as conn:
-        with conn.cursor(name="rebuild_listings") as cur:
-            cur.itersize = fetch
-            cur.execute(_EVENTS_SQL)
-            for event_type, payload in cur:
-                yield event_type, payload
+    with psycopg.connect(dsn) as conn, conn.cursor(name="rebuild_listings") as cur:
+        cur.itersize = fetch
+        cur.execute(_EVENTS_SQL)
+        yield from cur
 
 
 def delete_listings(driver, batch: int = 5000, pause_s: float = 0.5,
