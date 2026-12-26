@@ -58,16 +58,12 @@ def test_nothing_to_retire_opens_no_session(caplog):
     assert tx.run.call_count == 1
 
 
-def test_the_sink_retires_after_the_batch_is_written():
+def test_the_sink_retires_after_the_batch_is_written(monkeypatch):
     instance, _ = _make_sink_with_mock_driver()
     instance._flush_nodes = MagicMock(return_value=[])  # pylint: disable=protected-access
     retired = MagicMock()
-    original = retire_register.apply_retirements
-    retire_register.apply_retirements = retired
-    try:
-        instance._apply_batch([_retire()])  # pylint: disable=protected-access
-    finally:
-        retire_register.apply_retirements = original
+    monkeypatch.setattr(retire_register, "apply_retirements", retired)
+    instance._apply_batch([_retire()])  # pylint: disable=protected-access
     assert instance._flush_nodes.call_args.args[0] == []  # pylint: disable=protected-access
     assert [w.label for w in retired.call_args.args[1]] == [retire_register.LABEL]
 
